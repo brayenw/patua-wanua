@@ -9,9 +9,13 @@ const reset = document.querySelector('#atur-ulang-peta');
 const status = document.querySelector('#status-peta');
 const detail = document.querySelector('#rincian-peta');
 const byName = new Intl.Collator('id');
+const number = new Intl.NumberFormat('id-ID');
 
 async function setupMap() {
-  const response = await fetch('sulawesi-utara.geojson');
+  const [response, wanua] = await Promise.all([
+    fetch('sulawesi-utara.geojson'),
+    fetch('wanua.json').then(response => response.ok ? response.json() : null).catch(() => null)
+  ]);
   if (!response.ok) throw new Error('Batas wilayah tidak dapat dimuat');
   const boundaries = await response.json();
   const map = L.map(mapElement, {
@@ -48,12 +52,26 @@ async function setupMap() {
       swatch.className = 'map-swatch ' + (kind === 'Kota' ? 'swatch-city' : 'swatch-regency');
       swatch.setAttribute('aria-hidden', 'true');
       button.append(swatch, label);
+      const participantCount = wanua?.[label];
+      if (wanua) {
+        const badge = document.createElement('span');
+        badge.className = 'map-result-count';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.textContent = participantCount === undefined ? '—' : number.format(participantCount);
+        badge.classList.toggle('map-result-count-unlisted', participantCount === undefined);
+        button.append(badge);
+        button.setAttribute('aria-label', participantCount === undefined
+          ? `${label}, belum tercantum dalam daftar WANUA`
+          : `${label}, ${badge.textContent} peserta WANUA`);
+      }
       row.append(button);
 
       const tooltip = document.createElement('span');
-      tooltip.textContent = label;
+      tooltip.textContent = participantCount === undefined
+        ? label
+        : `${label} · ${number.format(participantCount)} peserta WANUA`;
       layer.bindTooltip(tooltip, { sticky: true });
-      const entry = { row, button, label, kind, layer };
+      const entry = { row, button, label, kind, layer, participantCount };
       entries.push(entry);
       layer.on('mouseover', () => {
         if (entry !== activeEntry) layer.setStyle({ weight: 2.2 });
@@ -77,6 +95,7 @@ async function setupMap() {
 
   const provinceBounds = regions.getBounds();
   const cities = entries.filter(entry => entry.kind === 'Kota').length;
+  const totalWanua = entries.reduce((total, entry) => total + (entry.participantCount ?? 0), 0);
   map.setMaxBounds(provinceBounds.pad(0.7));
 
   function frameRegion() {
@@ -100,6 +119,12 @@ async function setupMap() {
     }
     status.textContent = entry ? entry.label : 'Sulawesi Utara';
     detail.textContent = entry ? 'Wilayah dipilih' : `${entries.length - cities} kabupaten dan ${cities} kota`;
+    if (wanua) {
+      const total = entry ? entry.participantCount : totalWanua;
+      detail.textContent = total === undefined
+        ? 'Belum tercantum dalam daftar WANUA'
+        : `${number.format(total)} peserta WANUA tercatat`;
+    }
     frameRegion();
   }
 
@@ -138,6 +163,8 @@ async function setupMap() {
 
   updateResults();
   selectRegion();
+  document.querySelector('#kolom-wanua').hidden = !wanua;
+  document.querySelector('#sumber-wanua').hidden = !wanua;
   for (const control of [search, ...filters, reset]) control.disabled = false;
 }
 

@@ -97,7 +97,10 @@
           </div>
         </div>
         <div class="map-results">
-          <p id="jumlah-wilayah" role="status">Memuat daftar wilayah…</p>
+          <div class="map-results-heading">
+            <p id="jumlah-wilayah" role="status">Memuat daftar wilayah…</p>
+            <p id="kolom-wanua" hidden>WANUA</p>
+          </div>
           <ul id="daftar-wilayah" aria-label="Daftar kabupaten dan kota"></ul>
           <div class="map-empty" id="wilayah-kosong" hidden>
             <p>Coba kata kunci atau jenis wilayah lain.</p>
@@ -125,6 +128,7 @@
           </div>
         </div>
       </div>
+      <p class="map-source" id="sumber-wanua" hidden>Jumlah kumulatif berdasarkan daftar peserta yang diterima, termasuk entri berlabel “Existing WUBI”. Tanda — berarti wilayah belum tercantum dalam daftar.</p>
       <p class="map-source">Peta batas administrasi 2020, disederhanakan untuk tampilan. Sumber <a href="https://www.geoboundaries.org/api/current/gbOpen/IDN/ADM2/">geoBoundaries</a> (BPS, WFP, OCHA ROAP), <a href="https://creativecommons.org/licenses/by/3.0/igo/">CC BY 3.0 IGO</a>.</p>
       <noscript><p>Aktifkan JavaScript untuk menggunakan peta interaktif.</p></noscript>
     </section>

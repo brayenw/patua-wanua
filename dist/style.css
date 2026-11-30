@@ -88,13 +88,15 @@ dd { margin-top: .2rem; color: var(--muted); }
 .map-filters button:hover:not(:disabled) { background: #e0eadb; }
 .map-filters button[aria-pressed="true"], .map-filters button[aria-pressed="true"]:hover { color: #fffdf8; background: var(--green); border-color: var(--green); }
 .map-results { grid-area: results; display: flex; flex-direction: column; min-height: 0; padding: .8rem .7rem; contain: size; }
-#jumlah-wilayah { margin: 0 .4rem .5rem; color: var(--muted); font-size: .875rem; font-weight: 800; }
+.map-results-heading { display: flex; justify-content: space-between; gap: .5rem; margin: 0 .4rem .5rem; color: var(--muted); font-size: .875rem; font-weight: 800; }
 #daftar-wilayah { overflow: auto; min-height: 0; overscroll-behavior: contain; margin: 0; padding: 0 .2rem .2rem; list-style: none; }
 .map-result { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 2.9rem; margin: .1rem 0; padding: .55rem .6rem; border: 2px solid transparent; border-radius: .4rem; background: transparent; color: var(--ink); font-size: .92rem; line-height: 1.3; text-align: left; }
 .map-result:hover { background: #edf2e9; }
 .map-result[aria-pressed="true"] { border-color: #456d55; background: #e2eee2; font-weight: 800; }
 .map-result .map-swatch { flex: 0 0 .8rem; height: .8rem; border-radius: 50%; }
 .map-result[aria-pressed="true"] .map-swatch { background: var(--green); }
+.map-result-count { flex: 0 0 auto; min-width: 2rem; margin-inline-start: auto; padding: .2rem .35rem; border-radius: .3rem; background: #e9efe7; color: #234e3a; font-size: .875rem; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; }
+.map-result-count-unlisted { background: none; color: var(--muted); }
 .map-empty { padding: .85rem .45rem; color: var(--muted); }
 .map-empty button { margin-top: .6rem; min-height: 2.75rem; padding: .3rem .6rem; border: 1px solid #80988a; border-radius: .35rem; color: var(--green); background: #fffdf8; font-weight: 800; }
 .map-display { grid-area: display; min-width: 0; border-right: 1px solid #cbd7ce; }
