@@ -1,8 +1,13 @@
 const mapElement = document.querySelector('#peta-wilayah');
-const regionSelect = document.querySelector('#wilayah');
-const resetButton = document.querySelector('#atur-ulang-peta');
-const mapStatus = document.querySelector('#status-peta');
-const regionLayers = new Map();
+const search = document.querySelector('#cari-wilayah');
+const filters = [...document.querySelectorAll('.map-filters button')];
+const list = document.querySelector('#daftar-wilayah');
+const count = document.querySelector('#jumlah-wilayah');
+const empty = document.querySelector('#wilayah-kosong');
+const clear = document.querySelector('#hapus-filter');
+const reset = document.querySelector('#atur-ulang-peta');
+const status = document.querySelector('#status-peta');
+const detail = document.querySelector('#rincian-peta');
 const byName = new Intl.Collator('id');
 
 async function setupMap() {
@@ -16,10 +21,16 @@ async function setupMap() {
     zoomSnap: 0.25,
     maxZoom: 12
   });
-  L.control.zoom({ zoomInTitle: 'Perbesar peta', zoomOutTitle: 'Perkecil peta' }).addTo(map);
+  L.control.zoom({
+    position: 'bottomright',
+    zoomInTitle: 'Perbesar peta',
+    zoomOutTitle: 'Perkecil peta'
+  }).addTo(map);
   L.control.scale({ imperial: false }).addTo(map);
-  let activeLayer;
 
+  const entries = [];
+  let activeEntry;
+  let kindFilter = '';
   const regions = L.geoJSON(boundaries, {
     style: ({ properties }) => ({
       color: '#355b42',
@@ -27,44 +38,111 @@ async function setupMap() {
       fillColor: properties.kind === 'Kota' ? '#f2d58c' : '#8db680',
       fillOpacity: 1
     }),
-    onEachFeature: ({ properties }, layer) => {
-      const label = document.createElement('span');
-      label.textContent = properties.label;
-      layer.bindTooltip(label, { sticky: true });
-      layer.on('click', () => selectRegion(properties.label));
-      regionLayers.set(properties.label, layer);
+    onEachFeature: ({ properties: { label, kind } }, layer) => {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'map-result';
+      button.setAttribute('aria-pressed', 'false');
+      const swatch = document.createElement('span');
+      swatch.className = 'map-swatch ' + (kind === 'Kota' ? 'swatch-city' : 'swatch-regency');
+      swatch.setAttribute('aria-hidden', 'true');
+      button.append(swatch, label);
+      row.append(button);
+
+      const tooltip = document.createElement('span');
+      tooltip.textContent = label;
+      layer.bindTooltip(tooltip, { sticky: true });
+      const entry = { row, button, label, kind, layer };
+      entries.push(entry);
+      layer.on('mouseover', () => {
+        if (entry !== activeEntry) layer.setStyle({ weight: 2.2 });
+      });
+      layer.on('mouseout', () => {
+        if (entry !== activeEntry) regions.resetStyle(layer);
+      });
+      layer.on('click', () => {
+        layer.closeTooltip();
+        selectRegion(entry);
+      });
+      button.addEventListener('click', event => {
+        selectRegion(entry);
+        const mapBounds = mapElement.getBoundingClientRect();
+        if (event.detail > 0 && (mapBounds.top > window.innerHeight * 0.7 || mapBounds.bottom < window.innerHeight * 0.35)) {
+          mapElement.scrollIntoView({ block: 'center' });
+        }
+      });
     }
   }).addTo(map);
 
   const provinceBounds = regions.getBounds();
+  const cities = entries.filter(entry => entry.kind === 'Kota').length;
   map.setMaxBounds(provinceBounds.pad(0.7));
 
-  function selectRegion(label) {
-    if (activeLayer) regions.resetStyle(activeLayer);
-    regionSelect.value = label;
-    activeLayer = regionLayers.get(label);
-    if (activeLayer) {
-      activeLayer.setStyle({ color: '#17382b', weight: 2.6 });
-      activeLayer.bringToFront();
-    }
-    mapStatus.textContent = label || '11 kabupaten dan 4 kota';
-    map.fitBounds(activeLayer ? activeLayer.getBounds() : provinceBounds, {
-      padding: [38, 36],
-      maxZoom: activeLayer ? 10 : undefined,
+  function frameRegion() {
+    map.fitBounds(activeEntry ? activeEntry.layer.getBounds() : provinceBounds, {
+      padding: [32, 28],
+      maxZoom: activeEntry ? 10 : undefined,
       animate: false
     });
   }
 
-  for (const label of [...regionLayers.keys()].sort(byName.compare)) {
-    regionSelect.add(new Option(label, label));
+  function selectRegion(entry) {
+    if (activeEntry) {
+      regions.resetStyle(activeEntry.layer);
+      activeEntry.button.setAttribute('aria-pressed', 'false');
+    }
+    activeEntry = entry;
+    if (entry) {
+      entry.layer.setStyle({ color: '#122c21', fillColor: '#163b2b', weight: 2.6 });
+      entry.layer.bringToFront();
+      entry.button.setAttribute('aria-pressed', 'true');
+    }
+    status.textContent = entry ? entry.label : 'Sulawesi Utara';
+    detail.textContent = entry ? 'Wilayah dipilih' : `${entries.length - cities} kabupaten dan ${cities} kota`;
+    frameRegion();
   }
-  regionSelect.addEventListener('change', () => selectRegion(regionSelect.value));
-  resetButton.addEventListener('click', () => selectRegion(''));
-  regionSelect.disabled = false;
-  resetButton.disabled = false;
-  selectRegion('');
+
+  function updateResults() {
+    const terms = search.value.trim().toLocaleLowerCase('id').split(/\s+/);
+    let visible = 0;
+    for (const entry of entries) {
+      const matches = (!kindFilter || kindFilter === entry.kind) &&
+        terms.every(term => entry.label.toLocaleLowerCase('id').includes(term));
+      entry.row.hidden = !matches;
+      if (matches) visible += 1;
+    }
+    filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.kind === kindFilter)));
+    count.textContent = visible ? `${visible} wilayah` : 'Wilayah tidak ditemukan';
+    empty.hidden = visible > 0;
+  }
+
+  entries.sort((left, right) => byName.compare(left.label, right.label));
+  list.append(...entries.map(entry => entry.row));
+  search.addEventListener('input', updateResults);
+  search.addEventListener('keydown', event => {
+    if (event.key === 'Enter') list.querySelector('li:not([hidden]) button')?.focus();
+  });
+  filters.forEach(button => button.addEventListener('click', () => {
+    kindFilter = button.dataset.kind;
+    updateResults();
+  }));
+  clear.addEventListener('click', () => {
+    search.value = '';
+    kindFilter = '';
+    updateResults();
+    search.focus();
+  });
+  reset.addEventListener('click', () => selectRegion());
+  map.on('resize', frameRegion);
+
+  updateResults();
+  selectRegion();
+  for (const control of [search, ...filters, reset]) control.disabled = false;
 }
 
 setupMap().catch(() => {
-  mapStatus.textContent = 'Peta belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.';
+  status.textContent = 'Peta tidak dapat dimuat';
+  detail.textContent = 'Muat ulang halaman untuk mencoba lagi.';
+  count.textContent = 'Daftar wilayah tidak tersedia.';
 });
