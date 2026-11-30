@@ -23,7 +23,7 @@ const labelDirections = Array.from({ length: 16 }, (_, index) => {
 });
 
 function placeRegionLabel(point, width, height, size, obstacles) {
-  for (let radius = 0; radius <= 165; radius += 11) {
+  for (let radius = 0; radius <= Math.max(165, size.y * 0.6); radius += 11) {
     const directions = radius === 0 ? [[0, 0]] : labelDirections;
     for (const [dx, dy] of directions) {
       const left = Math.round(point.x + dx * radius - width / 2);
@@ -52,7 +52,8 @@ function addRegionLabels(map, getActiveLabel) {
     const full = name.replace(/^(Kabupaten|Kota) /, '');
     const compact = full.replace(/^Kepulauan Siau Tagulandang Biaro$/, 'Kep. Sitaro')
       .replace(/^Kepulauan /, 'Kep. ')
-      .replace(/^Bolaang Mongondow/, 'Bol. Mongondow');
+      .replace(/^Bolaang Mongondow/, 'Bolmong')
+      .replace(/^Minahasa (Selatan|Tenggara|Utara)$/, 'Minahasa\n$1');
     const node = document.createElement('span');
     node.className = 'map-region-label';
     node.hidden = true;

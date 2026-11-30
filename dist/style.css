@@ -125,7 +125,7 @@ dd { margin-top: .2rem; color: var(--muted); }
 .map-label-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map-label-lines line { stroke: #385d50; stroke-width: 1; }
 .map-label-lines circle { fill: #385d50; stroke: #fffdf8; stroke-width: 1; }
-.map-region-label { position: absolute; top: 0; left: 0; width: max-content; max-width: 8.75rem; padding: 2px 4px; border: 1px solid #819c8f; border-radius: .24rem; background: #fffdf8; color: #17382b; font-size: .8125rem; font-weight: 800; text-align: center; line-height: 1.15; }
+.map-region-label { position: absolute; top: 0; left: 0; width: max-content; max-width: 8.75rem; padding: 2px 4px; border: 1px solid #819c8f; border-radius: .24rem; background: #fffdf8; color: #17382b; font-size: .8125rem; font-weight: 800; white-space: pre-line; text-align: center; line-height: 1.15; }
 .map-region-label.is-active { border-color: #1f4f38; color: #fffdf8; background: #1f4f38; }
 @media (max-width: 36rem) {
   .map-region-label { max-width: 7rem; font-size: .75rem; }
@@ -147,6 +147,10 @@ dd { margin-top: .2rem; color: var(--muted); }
   #peta-wilayah { height: clamp(20rem, 62vw, 27rem); }
   .map-results { contain: none; }
   #daftar-wilayah { max-height: 9.5rem; overscroll-behavior: auto; }
+}
+
+@media (max-width: 36rem) {
+  #peta-wilayah { height: 24rem; }
 }
 
 @media (max-width: 43rem) {
