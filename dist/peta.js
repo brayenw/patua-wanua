@@ -12,12 +12,20 @@ const byName = new Intl.Collator('id');
 const number = new Intl.NumberFormat('id-ID');
 
 async function setupMap() {
-  const [response, wanua] = await Promise.all([
+  const [response, ...programData] = await Promise.all([
     fetch('sulawesi-utara.geojson'),
-    fetch('wanua.json').then(response => response.ok ? response.json() : null).catch(() => null)
+    ...['PATUA', 'WANUA'].map(async name => {
+      try {
+        const response = await fetch(name.toLowerCase() + '.json');
+        return response.ok ? { name, counts: await response.json() } : null;
+      } catch {
+        return null;
+      }
+    })
   ]);
   if (!response.ok) throw new Error('Batas wilayah tidak dapat dimuat');
   const boundaries = await response.json();
+  const programs = programData.filter(Boolean);
   const map = L.map(mapElement, {
     attributionControl: false,
     scrollWheelZoom: false,
@@ -51,27 +59,32 @@ async function setupMap() {
       const swatch = document.createElement('span');
       swatch.className = 'map-swatch ' + (kind === 'Kota' ? 'swatch-city' : 'swatch-regency');
       swatch.setAttribute('aria-hidden', 'true');
-      button.append(swatch, label);
-      const participantCount = wanua?.[label];
-      if (wanua) {
+      const regionName = document.createElement('span');
+      regionName.className = 'map-result-label';
+      regionName.textContent = label;
+      button.append(swatch, regionName);
+      const badges = document.createElement('span');
+      badges.className = 'map-program-columns';
+      badges.setAttribute('aria-hidden', 'true');
+      const counts = programs.map(({ name, counts }) => ({ name, total: counts[label] }));
+      for (const { name, total } of counts) {
         const badge = document.createElement('span');
         badge.className = 'map-result-count';
-        badge.setAttribute('aria-hidden', 'true');
-        badge.textContent = participantCount === undefined ? '—' : number.format(participantCount);
-        badge.classList.toggle('map-result-count-unlisted', participantCount === undefined);
-        button.append(badge);
-        button.setAttribute('aria-label', participantCount === undefined
-          ? `${label}, belum tercantum dalam daftar WANUA`
-          : `${label}, ${badge.textContent} peserta WANUA`);
+        badge.dataset.program = name;
+        badge.textContent = total === undefined ? '—' : number.format(total);
+        badge.classList.toggle('map-result-count-unlisted', total === undefined);
+        badges.append(badge);
+      }
+      if (counts.length) {
+        button.append(badges);
+        button.setAttribute('aria-label', [label, ...counts.map(describeTotal)].join(', '));
       }
       row.append(button);
 
       const tooltip = document.createElement('span');
-      tooltip.textContent = participantCount === undefined
-        ? label
-        : `${label} · ${number.format(participantCount)} peserta WANUA`;
+      tooltip.textContent = [label, ...counts.filter(({ total }) => total !== undefined).map(describeTotal)].join(' · ');
       layer.bindTooltip(tooltip, { sticky: true });
-      const entry = { row, button, label, kind, layer, participantCount };
+      const entry = { row, button, label, kind, layer, counts };
       entries.push(entry);
       layer.on('mouseover', () => {
         if (entry !== activeEntry) layer.setStyle({ weight: 2.2 });
@@ -95,8 +108,15 @@ async function setupMap() {
 
   const provinceBounds = regions.getBounds();
   const cities = entries.filter(entry => entry.kind === 'Kota').length;
-  const totalWanua = entries.reduce((total, entry) => total + (entry.participantCount ?? 0), 0);
+  const provinceTotals = programs.map(({ name, counts }) => ({
+    name,
+    total: entries.reduce((total, entry) => total + (counts[entry.label] ?? 0), 0)
+  }));
   map.setMaxBounds(provinceBounds.pad(0.7));
+
+  function describeTotal({ name, total }) {
+    return total === undefined ? `${name}: belum tercantum` : `${name}: ${number.format(total)} peserta`;
+  }
 
   function frameRegion() {
     map.fitBounds(activeEntry ? activeEntry.layer.getBounds() : provinceBounds, {
@@ -119,11 +139,8 @@ async function setupMap() {
     }
     status.textContent = entry ? entry.label : 'Sulawesi Utara';
     detail.textContent = entry ? 'Wilayah dipilih' : `${entries.length - cities} kabupaten dan ${cities} kota`;
-    if (wanua) {
-      const total = entry ? entry.participantCount : totalWanua;
-      detail.textContent = total === undefined
-        ? 'Belum tercantum dalam daftar WANUA'
-        : `${number.format(total)} peserta WANUA tercatat`;
+    if (programs.length) {
+      detail.textContent = (entry?.counts ?? provinceTotals).map(describeTotal).join(' · ');
     }
     frameRegion();
   }
@@ -163,8 +180,13 @@ async function setupMap() {
 
   updateResults();
   selectRegion();
-  document.querySelector('#kolom-wanua').hidden = !wanua;
-  document.querySelector('#sumber-wanua').hidden = !wanua;
+  const programColumns = document.querySelector('#kolom-program');
+  for (const { name } of programs) {
+    const column = document.createElement('span');
+    column.textContent = name;
+    programColumns.append(column);
+  }
+  document.querySelector('#sumber-peserta').hidden = !programs.length;
   for (const control of [search, ...filters, reset]) control.disabled = false;
 }
 
