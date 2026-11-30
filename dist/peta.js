@@ -107,6 +107,7 @@ async function setupMap() {
   }).addTo(map);
 
   const provinceBounds = regions.getBounds();
+  const updateLabels = addRegionLabels(map, () => activeEntry?.label);
   const cities = entries.filter(entry => entry.kind === 'Kota').length;
   const provinceTotals = programs.map(({ name, counts }) => ({
     name,
@@ -143,6 +144,7 @@ async function setupMap() {
       detail.textContent = (entry?.counts ?? provinceTotals).map(describeTotal).join(' · ');
     }
     frameRegion();
+    updateLabels();
   }
 
   function updateResults() {

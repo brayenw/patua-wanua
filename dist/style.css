@@ -120,6 +120,16 @@ dd { margin-top: .2rem; color: var(--muted); }
 #peta-wilayah .leaflet-bar a { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; color: var(--green); background: #fffdf8; }
 #peta-wilayah .leaflet-bar a:hover { background: #e0eadb; }
 #peta-wilayah .leaflet-bar .leaflet-disabled { color: #627268; background: #edf0e9; }
+.map-label-layer { position: absolute; inset: 0; z-index: 520; overflow: hidden; pointer-events: none; }
+.leaflet-zoom-anim .map-label-layer { visibility: hidden; }
+.map-label-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-label-lines line { stroke: #385d50; stroke-width: 1; }
+.map-label-lines circle { fill: #385d50; stroke: #fffdf8; stroke-width: 1; }
+.map-region-label { position: absolute; top: 0; left: 0; width: max-content; max-width: 8.75rem; padding: 2px 4px; border: 1px solid #819c8f; border-radius: .24rem; background: #fffdf8; color: #17382b; font-size: .8125rem; font-weight: 800; text-align: center; line-height: 1.15; }
+.map-region-label.is-active { border-color: #1f4f38; color: #fffdf8; background: #1f4f38; }
+@media (max-width: 36rem) {
+  .map-region-label { max-width: 7rem; font-size: .75rem; }
+}
 .map-north { position: absolute; z-index: 500; top: .75rem; right: .75rem; display: grid; justify-items: center; gap: .1rem; width: 2.5rem; padding: .3rem; border: 1px solid #97b4aa; border-radius: .45rem; color: #2c5751; background: #fffdf8; font-size: .875rem; font-weight: 800; pointer-events: none; }
 .map-north::after { content: ""; width: .7rem; height: .8rem; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); }
 .map-footer { padding: .75rem 1rem; border-top: 1px solid #cbd7ce; }
