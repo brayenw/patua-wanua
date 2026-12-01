@@ -29,15 +29,14 @@ async function setupMap() {
   const map = L.map(mapElement, {
     attributionControl: false,
     scrollWheelZoom: false,
+    dragging: false,
+    touchZoom: false,
+    doubleClickZoom: false,
+    boxZoom: false,
+    keyboard: false,
     zoomControl: false,
-    zoomSnap: 0.25,
-    maxZoom: 12
+    zoomSnap: 0
   });
-  L.control.zoom({
-    position: 'bottomright',
-    zoomInTitle: 'Perbesar peta',
-    zoomOutTitle: 'Perkecil peta'
-  }).addTo(map);
   L.control.scale({ imperial: false }).addTo(map);
 
   const entries = [];
@@ -119,10 +118,9 @@ async function setupMap() {
     return total === undefined ? `${name}: belum tercantum` : `${name}: ${number.format(total)} peserta`;
   }
 
-  function frameRegion() {
-    map.fitBounds(activeEntry ? activeEntry.layer.getBounds() : provinceBounds, {
-      padding: [32, 28],
-      maxZoom: activeEntry ? 10 : undefined,
+  function fitProvince() {
+    map.fitBounds(provinceBounds, {
+      padding: [12, 14],
       animate: false
     });
   }
@@ -143,7 +141,6 @@ async function setupMap() {
     if (programs.length) {
       detail.textContent = (entry?.counts ?? provinceTotals).map(describeTotal).join(' · ');
     }
-    frameRegion();
     updateLabels();
   }
 
@@ -178,7 +175,8 @@ async function setupMap() {
     search.focus();
   });
   reset.addEventListener('click', () => selectRegion());
-  map.on('resize', frameRegion);
+  map.on('resize', fitProvince);
+  fitProvince();
 
   updateResults();
   selectRegion();
