@@ -112,6 +112,7 @@ dd { margin-top: .2rem; color: var(--muted); }
 .map-panel :is(button, input, a):focus-visible, #peta-wilayah:focus-visible { outline: 3px solid #b15b2d; outline-offset: 2px; }
 .map-panel .map-result:focus-visible { outline-offset: -3px; }
 .map-surface { position: relative; isolation: isolate; }
+.map-region-sides { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; filter: drop-shadow(2px 4px 3px #183c374a); }
 #peta-wilayah { height: clamp(23rem, 44vw, 33rem); background-color: #dcebea; background-image: radial-gradient(#67938c4d 1px, transparent 1px); background-size: 1.25rem 1.25rem; font-family: var(--sans); }
 #peta-wilayah:focus-visible { outline-offset: -4px; }
 #peta-wilayah .leaflet-tooltip { max-width: 15rem; white-space: normal; color: var(--ink); font-size: .875rem; font-weight: 800; }
