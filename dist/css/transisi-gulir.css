@@ -1,0 +1,56 @@
+@media screen and (prefers-reduced-motion: no-preference) {
+  .animasi-kartu .info-track { padding-top: .3rem; }
+  @supports (animation-timeline: view()) {
+    :where(.hero-inner > *, .section-heading, .program, .activities-grid > div,
+           .activities-grid dl > div, .profile-tools, .profile-status, .profile-card,
+           .map-search-panel, .map-results, .map-view-header, .map-surface,
+           .map-footer, .participant-cards > div, .map-source, .info-heading,
+           .info-track, .registration > *, #hasil-daftar, .footer > *,
+           #editors .editor-heading, #editors .card-editor, #editors fieldset,
+           #editors tbody tr) {
+      animation: gulir-konten linear both;
+      animation-timeline: view(block);
+    }
+
+    .info-track > li {
+      animation: gulir-kartu linear both;
+      animation-timeline: view(inline);
+    }
+
+    .animasi-kartu :is(.program, .profile-card, .participant-cards > div, .info-track, .info-track > li) {
+      animation: none;
+    }
+
+    /* Let the word reveal control heading opacity. Keep other content scroll-driven. */
+    .animasi-judul :is(.hero-inner > h1, .section-heading, .activities-grid > div, .info-heading) {
+      animation: none;
+    }
+    .animasi-judul :is(.section-heading, .activities-grid > div) > p {
+      animation: gulir-konten linear both;
+      animation-timeline: view(block);
+    }
+
+    @keyframes gulir-konten {
+      entry 0% { opacity: .25; translate: 0 .65rem; }
+      entry 65%, exit 35% { opacity: 1; translate: none; }
+      exit 100% { opacity: .25; translate: 0 -.65rem; }
+    }
+
+    @keyframes gulir-kartu {
+      entry 0%, exit 100% { opacity: .35; }
+      entry 65%, exit 35% { opacity: 1; }
+    }
+
+    /* Keep the active field or link steady, including during keyboard navigation. */
+    :is(main, footer) :focus-within {
+      animation-name: none;
+    }
+  }
+}
+
+@media print {
+  .kata-judul { opacity: 1 !important; transform: none !important; }
+  .animasi-kartu :is(.program, .profile-card, .participant-cards > div, .info-track > li) {
+    opacity: 1 !important; transform: none !important; translate: none !important; box-shadow: none !important;
+  }
+}

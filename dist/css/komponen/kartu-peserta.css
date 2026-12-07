@@ -1,0 +1,6 @@
+.participant-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; padding: 0 1rem 1rem; margin: 0; }
+.participant-cards > div { padding: .8rem; border: 0; border-radius: .5rem; background: #c8e5b6; }
+.participant-cards > div:last-child { background: #b9e3f6; }
+.participant-cards dt { font-size: .95rem; }
+.participant-cards dd { margin: .35rem 0 0; font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; line-height: 1.15; color: var(--ink); }
+.participant-cards dd[data-message] { font-size: 1rem; line-height: 1.4; }

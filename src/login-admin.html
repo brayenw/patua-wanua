@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Masuk admin | PATUA dan WANUA</title>
+  <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="css/transisi-halaman.css">
+  <script defer src="js/login-admin.js"></script>
+</head>
+<body class="login-page">
+  <main>
+    <form id="login" class="panel" method="post">
+      <div class="logos"><img src="gambar/logo-patua.jpg" alt="PATUA"><img src="gambar/logo-wanua.jpg" alt="WANUA"></div>
+      <h1>Masuk admin</h1>
+      <label for="admin-user">Nama pengguna</label>
+      <input id="admin-user" name="username" value="admin.patua" autocomplete="username" maxlength="80" required>
+      <label for="admin-password">Kata sandi</label>
+      <input id="admin-password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+      <button type="submit">Masuk ke dashboard</button>
+      <p id="login-status" role="status"></p>
+      <a href="lupa-sandi.html">Lupa kata sandi?</a>
+      <a href="./">← Kembali ke beranda</a>
+    </form>
+  </main>
+</body>
+</html>

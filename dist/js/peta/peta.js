@@ -1,3 +1,7 @@
+import { addRegionLabels } from './label-wilayah.js';
+import { addRegionSides } from './sisi-wilayah.js';
+import { createParticipantCards, showUnavailableParticipantCards } from '../komponen/kartu-peserta.js';
+
 const mapElement = document.querySelector('#peta-wilayah');
 const search = document.querySelector('#cari-wilayah');
 const filters = [...document.querySelectorAll('.map-filters button')];
@@ -11,62 +15,12 @@ const detail = document.querySelector('#rincian-peta');
 const byName = new Intl.Collator('id');
 const number = new Intl.NumberFormat('id-ID');
 
-// Project the vertical sides of the administrative polygons into the same
-// oblique view as their clickable top faces.
-function addRegionSides(map, boundaries) {
-  const canvas = document.createElement('canvas');
-  canvas.className = 'map-region-sides';
-  canvas.setAttribute('aria-hidden', 'true');
-  map.getContainer().prepend(canvas);
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  const rings = boundaries.features.flatMap(({ geometry }) => {
-    const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
-    return polygons.flat().map(ring => ring.map(([lng, lat]) => L.latLng(lat, lng)));
-  });
-
-  function draw() {
-    const size = map.getSize();
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(size.x * ratio);
-    canvas.height = Math.round(size.y * ratio);
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const depth = size.x < 500 ? 6 : 10;
-    const shift = depth * 0.36;
-    const faces = [];
-    for (const ring of rings) {
-      const points = ring.map(point => map.latLngToContainerPoint(point));
-      for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1], b = points[i];
-        if (!a.equals(b)) faces.push({ a, b, y: (a.y + b.y) / 2 });
-      }
-    }
-    faces.sort((a, b) => a.y - b.y);
-    for (const { a, b } of faces) {
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const light = Math.round(33 + 9 * (dx - dy) / Math.hypot(dx, dy));
-      context.fillStyle = context.strokeStyle = 'hsl(154 24% ' + light + '%)';
-      context.lineWidth = 0.6;
-      context.beginPath();
-      context.moveTo(a.x, a.y);
-      context.lineTo(b.x, b.y);
-      context.lineTo(b.x + shift, b.y + depth);
-      context.lineTo(a.x + shift, a.y + depth);
-      context.closePath();
-      context.fill();
-      context.stroke();
-    }
-  }
-  map.on('moveend resize', draw);
-  draw();
-}
-
 async function setupMap() {
   const [response, ...programData] = await Promise.all([
-    fetch('sulawesi-utara.geojson'),
+    fetch('data/sulawesi-utara.geojson'),
     ...['PATUA', 'WANUA'].map(async name => {
       try {
-        const response = await fetch(name.toLowerCase() + '.json');
+        const response = await fetch('data/' + name.toLowerCase() + '.json');
         return response.ok ? { name, counts: await response.json() } : null;
       } catch {
         return null;
@@ -162,10 +116,7 @@ async function setupMap() {
   const provinceBounds = regions.getBounds();
   const updateLabels = addRegionLabels(map, () => activeEntry?.label);
   const cities = entries.filter(entry => entry.kind === 'Kota').length;
-  const provinceTotals = programs.map(({ name, counts }) => ({
-    name,
-    total: entries.reduce((total, entry) => total + (counts[entry.label] ?? 0), 0)
-  }));
+  const participantCards = createParticipantCards(programs, entries);
   map.setMaxBounds(provinceBounds.pad(0.7));
 
   function describeTotal({ name, total }) {
@@ -192,9 +143,7 @@ async function setupMap() {
     }
     status.textContent = entry ? entry.label : 'Sulawesi Utara';
     detail.textContent = entry ? 'Wilayah dipilih' : `${entries.length - cities} kabupaten dan ${cities} kota`;
-    if (programs.length) {
-      detail.textContent = (entry?.counts ?? provinceTotals).map(describeTotal).join(' · ');
-    }
+    participantCards.update(entry?.counts);
     updateLabels();
   }
 
@@ -245,8 +194,14 @@ async function setupMap() {
   for (const control of [search, ...filters, reset]) control.disabled = false;
 }
 
+mapElement.classList.add('is-loading');
+mapElement.setAttribute('aria-busy', 'true');
 setupMap().catch(() => {
+  showUnavailableParticipantCards();
   status.textContent = 'Peta tidak dapat dimuat';
   detail.textContent = 'Muat ulang halaman untuk mencoba lagi.';
   count.textContent = 'Daftar wilayah tidak tersedia.';
+}).finally(() => {
+  mapElement.classList.remove('is-loading');
+  mapElement.removeAttribute('aria-busy');
 });

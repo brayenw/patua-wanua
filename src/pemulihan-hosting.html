@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Pulihkan akun | PATUA dan WANUA</title>
+  <link rel="stylesheet" href="/css/admin.css">
+  <script type="module" src="/js/pemulihan-hosting.js"></script>
+</head>
+<body class="login-page">
+  <main>
+    <section class="panel account-form" id="bantuan">
+      <a href="/login-admin.html">← Kembali ke halaman masuk</a>
+      <h1>Lupa kata sandi?</h1>
+      <p>Hubungi pengelola hosting PATUA dan WANUA untuk meminta tautan pemulihan pribadi. Buka tautan itu dalam 10 menit untuk memilih kata sandi baru.</p>
+    </section>
+    <form class="panel account-form" id="pulihkan" method="post" hidden>
+      <a href="/login-admin.html">← Kembali ke halaman masuk</a>
+      <h1>Pilih kata sandi baru</h1>
+      <label>Kata sandi baru<input type="password" name="newPassword" autocomplete="new-password" aria-describedby="petunjuk" required></label>
+      <p id="petunjuk">Gunakan tepat 8 karakter untuk kata sandi baru.</p>
+      <label>Ulangi kata sandi baru<input type="password" name="confirmation" autocomplete="new-password" maxlength="256" required></label>
+      <label class="show-password"><input type="checkbox" id="lihat"> Tampilkan kata sandi</label>
+      <button type="submit">Simpan kata sandi baru</button>
+      <p role="status"></p>
+    </form>
+  </main>
+</body>
+</html>

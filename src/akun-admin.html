@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Ubah kata sandi | PATUA dan WANUA</title>
+  <link rel="stylesheet" href="css/admin.css">
+  <script type="module" src="js/sandi-admin.js"></script>
+</head>
+<body class="login-page">
+  <main>
+    <form id="account" class="panel account-form" method="post">
+      <a href="admin.html">← Dashboard</a>
+      <h1>Ubah kata sandi</h1>
+      <details class="username-settings">
+        <summary>Ubah nama pengguna</summary>
+        <label>Nama pengguna<input name="username" autocomplete="username" minlength="3" maxlength="80" required></label>
+        <p>Gunakan 3–80 huruf, angka, titik, garis bawah, atau tanda hubung.</p>
+      </details>
+      <label>Kata sandi saat ini<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+      <a href="lupa-sandi.html">Lupa kata sandi saat ini?</a>
+      <label>Kata sandi baru<input name="newPassword" type="password" autocomplete="new-password" aria-describedby="petunjuk-sandi" required></label>
+      <p id="petunjuk-sandi">Gunakan tepat 8 karakter untuk kata sandi baru.</p>
+      <label>Ulangi kata sandi baru<input name="confirmPassword" type="password" autocomplete="new-password" maxlength="256" required></label>
+      <label class="show-password"><input type="checkbox" id="lihat-sandi"> Tampilkan kata sandi</label>
+      <p>Setelah disimpan, masuk kembali dengan kata sandi baru.</p>
+      <button type="submit" disabled>Simpan kata sandi baru</button>
+      <p role="status"></p>
+    </form>
+  </main>
+</body>
+</html>

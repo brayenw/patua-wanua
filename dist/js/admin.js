@@ -1,0 +1,386 @@
+import { cardPhoto, photoPath, photos, maxMediaBytes, mediaTypes } from './foto-berita.js';
+import { loadRegistrations } from './pendaftar.js';
+
+const workspace = document.querySelector('#workspace');
+const editors = document.querySelector('#editors');
+const statusLine = document.querySelector('#status');
+const tabs = [...document.querySelectorAll('[data-section]')];
+let state;
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function button(text, onClick) {
+  const node = element('button', text);
+  node.type = 'button';
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function field(parent, title, name, value, options = {}) {
+  const label = element('label', title);
+  const input = element(options.multiline ? 'textarea' : 'input');
+  input.name = name;
+  input.value = value;
+  input.required = !options.optional;
+  input.maxLength = options.limit || 120;
+  label.append(input);
+  parent.append(label);
+  return input;
+}
+
+function editorRow(list, title) {
+  const row = element('details', undefined, 'card-editor');
+  const summary = element('summary');
+  const thumb = element('img', undefined, 'row-photo');
+  thumb.alt = '';
+  const text = element('span', undefined, 'row-text');
+  const heading = element('strong', title);
+  const detail = element('span', '', 'row-detail');
+  text.append(heading, detail);
+  summary.append(thumb, text);
+  const fields = element('div', undefined, 'card-fields');
+  row.append(summary, fields);
+  fields.addEventListener('invalid', () => { row.open = true; }, true);
+  list.append(row);
+  return {row, thumb, heading, detail, fields};
+}
+
+function information(form, data) {
+  const list = element('div', undefined, 'group');
+  form.append(list);
+  const add = button('+ Tambah kartu', () => {
+    const input = addCard({ title: '', description: '', link: '', url: '' });
+    input.closest('details').open = true;
+    input.focus();
+    form.dispatchEvent(new Event('input'));
+  });
+  function updateButtons() {
+    for (const card of list.children) {
+      card.querySelector('button').disabled = list.children.length <= 1;
+    }
+    add.disabled = list.children.length >= 30;
+  }
+  function addCard(item) {
+    const {row: card, thumb, heading, detail, fields} = editorRow(list, item.title || 'Kartu baru');
+    const title = field(fields, 'Judul', 'title', item.title);
+    title.addEventListener('input', () => { heading.textContent = title.value.trim() || 'Kartu baru'; });
+    const photoLabel = element('label', 'Media kartu');
+    const select = element('select');
+    select.name = 'photo';
+    for (const photo of photos) select.add(new Option(photo.title, photo.id));
+    select.add(new Option('Foto atau video unggahan', 'upload'));
+    card.dataset.media = item.media || '';
+    select.value = item.media ? 'upload' : cardPhoto(item.photo, list.children.length - 1).id;
+    const uploadLabel = element('label', 'Unggah foto atau video');
+    const file = element('input');
+    file.type = 'file';
+    file.accept = Object.values(mediaTypes).join(',');
+    uploadLabel.append(file, element('small', 'JPG, PNG, atau MP4. Total berkas baru maksimal 40 MB per penyimpanan.'));
+    const preview = element('div');
+    let objectUrl;
+    function updatePreview() {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+      const custom = select.value === 'upload';
+      const chosen = file.files[0];
+      file.required = custom && !card.dataset.media;
+      file.setCustomValidity(chosen && (!Object.values(mediaTypes).includes(chosen.type) || chosen.size > maxMediaBytes)
+        ? 'Pilih berkas JPG, PNG, atau MP4 hingga 40 MB.' : '');
+      if (chosen && file.validity.valid) objectUrl = URL.createObjectURL(chosen);
+      const photo = cardPhoto(select.value, 0);
+      const src = custom ? objectUrl || card.dataset.media : photoPath(photo);
+      const video = custom && (objectUrl ? chosen.type === 'video/mp4' : src.endsWith('.mp4'));
+      preview.replaceChildren();
+      thumb.hidden = !src || video;
+      if (!src) return;
+      const media = element(video ? 'video' : 'img', undefined, 'card-photo-preview');
+      if (video) {
+        media.controls = true;
+        media.preload = 'metadata';
+        media.playsInline = true;
+        media.setAttribute('aria-label', 'Pratinjau video');
+      } else {
+        media.alt = custom ? 'Pratinjau foto kartu' : photo.alt;
+        thumb.src = src;
+      }
+      media.src = src;
+      preview.append(media);
+    }
+    updatePreview();
+    select.addEventListener('change', () => { file.value = ''; updatePreview(); });
+    file.addEventListener('change', () => {
+      if (file.files.length) select.value = 'upload';
+      updatePreview();
+    });
+    card.addEventListener('media-saved', event => {
+      card.dataset.media = event.detail || '';
+      file.value = '';
+      updatePreview();
+    });
+    photoLabel.append(select);
+    fields.append(photoLabel, uploadLabel, preview);
+    const description = field(fields, 'Isi informasi', 'description', item.description, { multiline: true, limit: 1000 });
+    detail.textContent = description.value;
+    description.addEventListener('input', () => { detail.textContent = description.value; });
+    field(fields, 'Teks tautan (opsional)', 'link', item.link, { optional: true });
+    field(fields, 'Alamat tautan (https://… atau #bagian)', 'url', item.url, { optional: true, limit: 2048 });
+    fields.append(button('Hapus kartu', () => {
+      const nextFocus = (card.nextElementSibling || card.previousElementSibling)?.querySelector('summary');
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      card.remove();
+      updateButtons();
+      form.dispatchEvent(new Event('input'));
+      (nextFocus || add).focus();
+    }));
+    updateButtons();
+    return title;
+  }
+  data.forEach(addCard);
+  form.querySelector('.editor-heading').append(add);
+  return () => [...list.children].map(card => {
+    const item = Object.fromEntries([...card.querySelectorAll('[name]')].map(input => [input.name, input.value.trim()]));
+    if (item.photo === 'upload') {
+      delete item.photo;
+      if (card.dataset.media) item.media = card.dataset.media;
+    }
+    if (Boolean(item.link) !== Boolean(item.url) || (item.url && !/^(https?:\/\/|#[\w-]+$)/i.test(item.url))) {
+      card.open = true;
+      card.querySelector(item.url && !item.link ? '[name=link]' : '[name=url]').focus();
+      throw Error('Lengkapi teks dan alamat tautan yang valid, atau kosongkan keduanya.');
+    }
+    return item;
+  });
+}
+
+function profiles(form, data) {
+  const list = element('div', undefined, 'group');
+  form.append(list);
+  function choice(parent, label, name, options, value) {
+    const wrapper = element('label', label);
+    const select = element('select');
+    select.name = name;
+    for (const option of options) select.add(new Option(option, option));
+    select.value = value || options[0];
+    wrapper.append(select);
+    parent.append(wrapper);
+    return select;
+  }
+  function addProfile(item = {}) {
+    const {row, thumb, heading, detail, fields} = editorRow(list, item.name || 'Profil baru');
+    const program = choice(fields, 'Program', 'program', ['PATUA', 'WANUA'], item.program);
+    const name = field(fields, 'Nama usaha atau poktan', 'name', item.name || '');
+    name.addEventListener('input', () => { heading.textContent = name.value.trim() || 'Profil baru'; });
+    const region = choice(fields, 'Wilayah', 'region', state.regions, item.region);
+    function updateDetail() { detail.textContent = program.value + ' · ' + region.value; }
+    region.addEventListener('change', updateDetail);
+    field(fields, 'Produk atau komoditas utama', 'product', item.product || '');
+    const description = field(fields, 'Deskripsi produk WANUA', 'description', item.description || '', { multiline: true, limit: 600 });
+    function syncProgram() {
+      description.required = program.value === 'WANUA';
+      description.parentElement.hidden = !description.required;
+      updateDetail();
+    }
+    syncProgram();
+    program.addEventListener('change', syncProgram);
+    field(fields, 'Logo usaha atau poktan (gambar/… atau https://…)', 'logo', item.logo || '', { limit: 2048 });
+    const photo = field(fields, 'Foto produk atau komoditas (gambar/… atau https://…)', 'photo', item.photo || '', { limit: 2048 });
+    function updatePhoto() {
+      const path = photo.value.trim();
+      thumb.hidden = !/^(gambar\/|https:\/\/)/i.test(path);
+      if (thumb.hidden) thumb.removeAttribute('src');
+      else thumb.src = path;
+    }
+    thumb.addEventListener('error', () => { thumb.hidden = true; });
+    photo.addEventListener('change', updatePhoto);
+    updatePhoto();
+    field(fields, 'Nama narahubung', 'contact', item.contact || '');
+    field(fields, 'Nomor kontak', 'phone', item.phone || '', { limit: 60 });
+    fields.append(button('Hapus profil', () => {
+      const next = (row.nextElementSibling || row.previousElementSibling)?.querySelector('summary');
+      row.remove();
+      add.disabled = list.children.length >= 100;
+      form.dispatchEvent(new Event('input'));
+      (next || add).focus();
+    }));
+    return name;
+  }
+  const add = button('+ Tambah profil', () => {
+    const name = addProfile();
+    name.closest('details').open = true;
+    name.focus();
+    add.disabled = list.children.length >= 100;
+    form.dispatchEvent(new Event('input'));
+  });
+  data.forEach(addProfile);
+  add.disabled = data.length >= 100;
+  form.querySelector('.editor-heading').append(add);
+  return () => [...list.children].map(row => Object.fromEntries(
+    [...row.querySelectorAll('[name]')].map(input => [input.name, input.value.trim()])
+  ));
+}
+
+function mapTotals(form, data) {
+  const table = element('table');
+  const header = table.createTHead().insertRow();
+  for (const title of ['Wilayah', 'PATUA', 'WANUA']) header.append(element('th', title));
+  const body = table.createTBody();
+  const readers = [];
+  for (const region of state.regions) {
+    const row = body.insertRow();
+    const label = element('th', region);
+    label.scope = 'row';
+    row.append(label);
+    for (const program of ['patua', 'wanua']) {
+      const input = element('input');
+      input.type = 'number';
+      input.min = 0;
+      input.max = 1_000_000_000;
+      input.step = 1;
+      input.placeholder = '—';
+      input.value = data[program][region] ?? '';
+      input.setAttribute('aria-label', program.toUpperCase() + ' · ' + region);
+      row.insertCell().append(input);
+      readers.push(result => { if (input.value !== '') result[program][region] = input.valueAsNumber; });
+    }
+  }
+  form.append(table);
+  return () => {
+    const result = { patua: {}, wanua: {} };
+    readers.forEach(read => read(result));
+    return result;
+  };
+}
+
+async function request(section = '', payload, files) {
+  let body = payload && JSON.stringify(payload);
+  if (files?.some(file => file)) {
+    if (files.reduce((sum, file) => sum + (file?.size || 0), 0) > maxMediaBytes) {
+      throw Error('Total berkas baru melebihi 40 MB. Simpan dalam beberapa tahap.');
+    }
+    const parts = new FormData();
+    parts.append('payload', body);
+    files.forEach((file, i) => { if (file) parts.append('file-' + i, file); });
+    body = parts;
+  }
+  const response = await fetch('/api/admin' + (section ? '/' + section : ''), {
+    method: payload ? 'PUT' : 'GET',
+    headers: typeof body === 'string' ? { 'Content-Type': 'application/json' } : {},
+    body
+  });
+  if (response.status === 401) {
+    if (!section) location.replace('login-admin.html');
+    throw Error('Sesi berakhir. Salin perubahan yang belum disimpan, lalu muat ulang untuk masuk kembali.');
+  }
+  if (response.status === 409) throw Error('Bagian ini telah diubah dari jendela lain. Salin perubahanmu, lalu muat ulang untuk melihat versi terbaru.');
+  if (response.status === 422) throw Error('Periksa angka, isian wajib, dan tautan sebelum menyimpan.');
+  if (response.status === 413) throw Error('Ukuran unggahan melebihi batas penyimpanan.');
+  if (response.status === 415) throw Error('Format berkas belum didukung. Pilih foto JPG, PNG, atau video MP4.');
+  if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) {
+    throw Error('Dashboard belum bisa dihubungi. Muat ulang halaman atau hubungi pengelola situs.');
+  }
+  return response.json();
+}
+
+function showSection(section, animate = false) {
+  const viewingRegistrations = section === 'pendaftaran';
+  document.querySelector('#pendaftaran').hidden = !viewingRegistrations;
+  editors.hidden = viewingRegistrations;
+  if (viewingRegistrations) loadRegistrations();
+  for (const form of editors.children) {
+    form.hidden = form.id !== section;
+    form.classList.toggle('editor-masuk', animate && !form.hidden);
+  }
+  tabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.section === section)));
+  statusLine.textContent = '';
+}
+
+function setup() {
+  editors.replaceChildren();
+  const sections = [
+    ['informasi', 'Kartu informasi', 'Pilih judul untuk mengedit kartu. Urutan di bawah mengikuti tampilan di situs.', information],
+    ['profil', 'Direktori profil', 'Kelola identitas, foto, dan kontak setiap kelompok tani atau UMKM.', profiles],
+    ['peta', 'Jumlah peserta per wilayah', 'Isi jumlah kumulatif. Gunakan 0 untuk nol peserta atau kosongkan jika datanya belum tercantum.', mapTotals]
+  ];
+  for (const [id, title, help, create] of sections) {
+    const form = element('form', undefined, 'panel');
+    form.id = id;
+    const introduction = element('div', undefined, 'editor-heading');
+    const heading = element('div');
+    heading.append(element('h2', title), element('p', help));
+    introduction.append(heading);
+    form.append(introduction);
+    const read = create(form, state[id].data);
+    const save = element('button', 'Simpan perubahan');
+    save.type = 'submit';
+    const actions = element('div', undefined, 'save-bar');
+    const feedback = element('span', 'Semua perubahan tersimpan');
+    feedback.setAttribute('role', 'status');
+    save.disabled = true;
+    actions.append(feedback, save);
+    form.append(actions);
+    form.addEventListener('input', () => {
+      save.disabled = false;
+      feedback.textContent = 'Ada perubahan yang belum disimpan';
+      actions.dataset.state = 'dirty';
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      try {
+        const data = read();
+        form.setAttribute('aria-busy', 'true');
+        form.inert = true;
+        workspace.querySelector('nav').inert = true;
+        document.querySelector('#logout').disabled = true;
+        feedback.textContent = 'Menyimpan…';
+        const cards = id === 'informasi' ? [...form.querySelectorAll('.card-editor')] : [];
+        const files = cards.map(card => card.querySelector('input[type=file]').files[0]);
+        state[id] = await request(id, { revision: state[id].revision, data }, files);
+        cards.forEach((card, i) => card.dispatchEvent(new CustomEvent('media-saved', {detail:state[id].data[i].media})));
+        feedback.textContent = 'Perubahan tersimpan di situs';
+        save.disabled = true;
+        actions.dataset.state = 'saved';
+      } catch (error) { feedback.textContent = error.message; actions.dataset.state = 'error'; }
+      finally {
+        form.inert = false;
+        form.removeAttribute('aria-busy');
+        workspace.querySelector('nav').inert = false;
+        document.querySelector('#logout').disabled = false;
+      }
+    });
+    editors.append(form);
+  }
+  showSection('informasi');
+}
+
+async function loadDashboard() {
+  const skeleton = document.querySelector('#dashboard-skeleton');
+  skeleton.hidden = false;
+  workspace.setAttribute('aria-busy', 'true');
+  try {
+    state = await request();
+    setup();
+    workspace.hidden = false;
+  } catch (error) { statusLine.textContent = error.message; }
+  finally {
+    skeleton.hidden = true;
+    workspace.removeAttribute('aria-busy');
+  }
+}
+loadDashboard();
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+tabs.forEach(tab => tab.addEventListener('click', () => {
+  if (tab.getAttribute('aria-pressed') !== 'true') showSection(tab.dataset.section, true);
+}));
+document.querySelector('#logout').addEventListener('click', async () => {
+  try {
+    const response = await fetch('/api/admin/session', { method: 'DELETE' });
+    if (!response.ok) throw Error();
+    workspace.hidden = true;
+    location.replace('login-admin.html');
+  } catch { statusLine.textContent = 'Gagal keluar. Coba lagi.'; }
+});

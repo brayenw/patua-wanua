@@ -1,0 +1,68 @@
+{
+  "informasi": [
+    {
+      "title": "Laporan Bank Indonesia",
+      "description": "Baca laporan Bank Indonesia Sulawesi Utara untuk melihat kegiatan dan perkembangan PATUA dan WANUA.",
+      "url": "https://www.bi.go.id/id/publikasi/laporan/lpp/Pages/Laporan-Perekonomian-Provinsi-Sulawesi-Utara-Agustus-2026.aspx",
+      "link": "Baca laporan Agustus 2026"
+    },
+    {
+      "title": "Sebaran peserta",
+      "description": "Lihat jumlah peserta PATUA dan WANUA menurut kabupaten dan kota di Sulawesi Utara.",
+      "url": "#peta",
+      "link": "Jelajahi peta peserta"
+    },
+    {
+      "title": "Pendaftaran 2027",
+      "description": "Daftar untuk program petani PATUA atau program wirausaha WANUA di Sulawesi Utara.",
+      "url": "#daftar",
+      "link": "Buka formulir pendaftaran"
+    }
+  ],
+  "profil": [
+    {
+      "program": "PATUA",
+      "name": "Poktan Lereng Embun",
+      "region": "Kabupaten Bolaang Mongondow",
+      "product": "Kopi robusta",
+      "description": "",
+      "contact": "Nara Embun",
+      "phone": "08xx-xxxx-0001",
+      "logo": "gambar/profil/lereng.svg",
+      "photo": "gambar/profil/lereng.jpg"
+    },
+    {
+      "program": "WANUA",
+      "name": "Sangrai Pagi",
+      "region": "Kota Kotamobagu",
+      "product": "Kopi bubuk sangrai",
+      "description": "Biji robusta disangrai dalam kelompok kecil, lalu digiling untuk seduhan kopi tubruk.",
+      "contact": "Rina Pagi",
+      "phone": "08xx-xxxx-0002",
+      "logo": "gambar/profil/sangrai.svg",
+      "photo": "gambar/profil/sangrai.jpg"
+    },
+    {
+      "program": "PATUA",
+      "name": "Poktan Kebun Fajar",
+      "region": "Kabupaten Minahasa Selatan",
+      "product": "Tomat segar",
+      "description": "",
+      "contact": "Ardi Fajar",
+      "phone": "08xx-xxxx-0003",
+      "logo": "gambar/profil/kebun.svg",
+      "photo": "gambar/profil/kebun.jpg"
+    },
+    {
+      "program": "WANUA",
+      "name": "Dapur Bara Pagi",
+      "region": "Kota Tomohon",
+      "product": "Sambal tomat",
+      "description": "Sambal rumahan berbahan tomat matang dan cabai, dikemas dalam stoples kecil untuk pendamping nasi.",
+      "contact": "Mira Bara",
+      "phone": "08xx-xxxx-0004",
+      "logo": "gambar/profil/dapur.svg",
+      "photo": "gambar/profil/dapur.jpg"
+    }
+  ]
+}

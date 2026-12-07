@@ -1,0 +1,174 @@
+import pg from 'pg';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
+import { passwordHash } from './admin-api.mjs';
+import { validNewPassword } from './dist/js/aturan-sandi.js';
+import { defaults } from './konten.mjs';
+import { hosted, databaseOptions } from './hosting.mjs';
+
+export const publicDir = fileURLToPath(new URL('./dist/', import.meta.url));
+const script = fileURLToPath(new URL('./postgres-lokal.ps1', import.meta.url));
+export function localPostgres(...args) {
+  // The database daemon can outlive its launcher. Only capture output for commands that return data.
+  const stdio = args.includes('-Credential') ? 'pipe' : ['ignore', 'inherit', 'inherit'];
+  return execFileSync('powershell.exe', ['-NoProfile','-ExecutionPolicy','Bypass','-File',script,...args], {windowsHide:true, encoding:'utf8', stdio});
+}
+export function credentials(name) {
+  return JSON.parse(localPostgres('-Credential',name));
+}
+export function connection(account, database = 'patua_wanua') {
+  return { host:'127.0.0.1', port:55432, database, user:account.username, password:account.password };
+}
+
+export async function issueRecoveryCode(db, code) {
+  const digest = createHash('sha256').update(code).digest();
+  const {rowCount} = await db.query(`UPDATE admin_account SET recovery_digest=$1,
+    recovery_until=now()+interval '10 minutes' WHERE singleton`,[digest]);
+  if (!rowCount) throw Error('Akun dashboard belum disiapkan.');
+}
+
+export async function replaceAdminAccount(db, oldSalt, username, salt, hash, digest = null) {
+  const {rows} = await db.query(`UPDATE admin_account
+    SET username=$2, salt=$3, hash=$4, recovery_digest=NULL, recovery_until=NULL
+    WHERE singleton AND salt=$1 AND ($5::bytea IS NULL OR (recovery_digest=$5 AND recovery_until > now()))
+    RETURNING username`, [oldSalt,username,salt,hash,digest]);
+  return rows[0];
+}
+
+// Called from the local Windows utility after opening the Windows-protected database credential.
+export async function resetFromWindows(db, password) {
+  if (!validNewPassword(password)) {
+    throw Error('Gunakan tepat 8 karakter untuk kata sandi baru.');
+  }
+  const {rows:[account]} = await db.query('SELECT username,salt FROM admin_account WHERE singleton');
+  if (!account) throw Error('Akun pengelola belum tersedia.');
+  const salt = randomBytes(32);
+  const saved = await replaceAdminAccount(db,account.salt,account.username,salt,await passwordHash(password,salt));
+  if (!saved) throw Error('Akun sudah berubah. Silakan coba lagi.');
+  return saved.username;
+}
+
+export async function makeTables(db, temporary = false) {
+  const table = temporary ? 'CREATE TEMP TABLE' : 'CREATE TABLE IF NOT EXISTS';
+  await db.query(`
+    ${table} site_content (section text PRIMARY KEY, revision integer NOT NULL, content jsonb NOT NULL);
+    ${table} registrations (request_id text PRIMARY KEY, receipt text UNIQUE NOT NULL, program text NOT NULL,
+      nama text NOT NULL, email text NOT NULL, wilayah text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS whatsapp text;
+    ${table} media (path text PRIMARY KEY, data bytea NOT NULL);
+    ALTER TABLE media ALTER COLUMN data SET STORAGE EXTERNAL;
+    ${table} admin_account (singleton boolean PRIMARY KEY CHECK (singleton), username text UNIQUE NOT NULL, salt bytea NOT NULL, hash bytea NOT NULL);
+    ALTER TABLE admin_account ADD COLUMN IF NOT EXISTS recovery_digest bytea;
+    ALTER TABLE admin_account ADD COLUMN IF NOT EXISTS recovery_until timestamptz;
+  `);
+}
+
+async function importFiles(db, dir, prefix) {
+  for (const item of await readdir(dir, {withFileTypes:true})) {
+    const path = join(dir, item.name);
+    const key = prefix + '/' + item.name;
+    if (item.isDirectory()) await importFiles(db, path, key);
+    else if (item.isFile()) {
+      if ((await db.query('SELECT 1 FROM media WHERE path=$1',[key])).rowCount) continue;
+      const data = await readFile(path);
+      await db.query('INSERT INTO media VALUES ($1,$2) ON CONFLICT (path) DO NOTHING', [key,data]);
+    }
+  }
+}
+
+export async function seed(db, account) {
+  const peta = {};
+  for (const program of ['patua','wanua']) peta[program] = JSON.parse(await readFile(join(publicDir,'data',program+'.json'),'utf8'));
+  for (const [key,data] of Object.entries({...defaults,peta})) {
+    await db.query('INSERT INTO site_content VALUES ($1,0,$2) ON CONFLICT DO NOTHING', [key, JSON.stringify(data)]);
+  }
+  if (!(await db.query('SELECT 1 FROM admin_account WHERE singleton')).rowCount) {
+    if (!/^[a-zA-Z0-9._-]{3,80}$/.test(account.username) || !validNewPassword(account.password)) {
+      throw Error('Tetapkan nama pengguna yang valid dan kata sandi awal admin tepat 8 karakter.');
+    }
+    const salt = randomBytes(32);
+    await db.query('INSERT INTO admin_account(singleton,username,salt,hash) VALUES (true,$1,$2,$3) ON CONFLICT DO NOTHING',
+      [account.username, salt, await passwordHash(account.password,salt)]);
+  }
+  for (const folder of ['gambar','video']) await importFiles(db,join(publicDir,folder),'/'+folder);
+  const geo = await readFile(join(publicDir,'data/sulawesi-utara.geojson'));
+  await db.query('INSERT INTO media VALUES ($1,$2) ON CONFLICT DO NOTHING',['/data/sulawesi-utara.geojson',geo]);
+}
+
+export async function openStore(test = false) {
+  const options = hosted ? databaseOptions() : connection(credentials('app'));
+  let db;
+  if (test) {
+    if (!process.env.PATUA_TEST_PASSWORD) throw Error('Kata sandi uji diperlukan.');
+    db = new pg.Client(options);
+    await db.connect();
+    await db.query('SET search_path TO pg_temp');
+    await makeTables(db,true);
+    await seed(db,{username:'admin.uji',password:process.env.PATUA_TEST_PASSWORD});
+    if (process.env.PATUA_TEST_RECOVERY) await issueRecoveryCode(db,process.env.PATUA_TEST_RECOVERY);
+  } else {
+    db = new pg.Pool(options);
+    db.on('error', err => console.error('Koneksi PostgreSQL terputus:',err.code || err.name));
+    try { await db.query('SELECT 1'); } catch (err) {
+      if (hosted || err.code !== 'ECONNREFUSED') throw err;
+      localPostgres();
+      await db.query('SELECT 1');
+    }
+  }
+  const one = async (sql,args) => (await db.query(sql,args)).rows[0];
+  const registrationColumns = 'SELECT receipt AS nomor, program, nama, email, whatsapp, wilayah, created_at AS waktu FROM registrations';
+  // Update the old demo invitation only if its original wording is still in use.
+  const info = await one("SELECT revision,content FROM site_content WHERE section='informasi'");
+  const invitation = defaults.informasi.find(card => card.url === '#daftar');
+  let changed = false;
+  for (const card of info?.content || []) {
+    if (card.url === '#daftar' && card.description === 'Pilih jalur petani atau wirausaha dan coba formulir pendaftaran lokal dengan data contoh.' && card.link === 'Buka formulir percobaan') {
+      card.description = invitation.description;
+      card.link = invitation.link;
+      changed = true;
+    }
+  }
+  if (changed) await db.query("UPDATE site_content SET revision=revision+1,content=$1 WHERE section='informasi' AND revision=$2",[JSON.stringify(info.content),info.revision]);
+  return {
+    ready: () => db.query('SELECT 1'),
+    read: section => one('SELECT revision, content AS data FROM site_content WHERE section=$1',[section]),
+    update: (section,revision,data) => one('UPDATE site_content SET revision=revision+1, content=$3 WHERE section=$1 AND revision=$2 RETURNING revision,content AS data',[section,revision,JSON.stringify(data)]),
+    saveWithMedia(section, revision, data, uploads) {
+      const params = [section, revision, JSON.stringify(data)];
+      const values = [];
+      for (const [path, bytes] of uploads) {
+        params.push(path, bytes);
+        values.push(`($${params.length-1}::text, $${params.length}::bytea)`);
+      }
+      // Insert the files only if this revision wins. Both changes commit together.
+      return one(`WITH saved AS (
+        UPDATE site_content SET revision=revision+1, content=$3 WHERE section=$1 AND revision=$2
+        RETURNING revision, content AS data
+      ), files AS (
+        INSERT INTO media(path,data)
+        SELECT file.path,file.bytes FROM (VALUES ${values.join(',')}) AS file(path,bytes) CROSS JOIN saved
+        ON CONFLICT (path) DO NOTHING
+      ) SELECT * FROM saved`,params);
+    },
+    adminAccount: () => one('SELECT username,salt,hash FROM admin_account WHERE singleton'),
+    recoveryAccount: digest => one('SELECT username,salt FROM admin_account WHERE singleton AND recovery_digest=$1 AND recovery_until > now()', [digest]),
+    replaceAccount: (...args) => replaceAdminAccount(db,...args),
+    async register(id,receipt,program,nama,email,wilayah,whatsapp) {
+      await db.query('INSERT INTO registrations(request_id,receipt,program,nama,email,wilayah,whatsapp) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(request_id) DO NOTHING',[id,receipt,program,nama,email,wilayah,whatsapp]);
+      return one('SELECT receipt AS nomor,program FROM registrations WHERE request_id=$1',[id]);
+    },
+    async registrations(after) {
+      const {rows} = await db.query(`${registrationColumns} WHERE $1::text IS NULL OR (created_at, receipt) < (
+          SELECT created_at, receipt FROM registrations WHERE receipt=$1
+        ) ORDER BY created_at DESC, receipt DESC LIMIT 26`, [after]);
+      const pendaftar = rows.slice(0,25);
+      return {pendaftar, berikutnya:rows.length > 25 ? pendaftar.at(-1).nomor : null};
+    },
+    allRegistrations: async () => (await db.query(registrationColumns + ' ORDER BY created_at DESC, receipt DESC')).rows,
+    size: async path => (await one('SELECT octet_length(data) AS size FROM media WHERE path=$1',[path]))?.size,
+    bytes: async (path,start,length) => (await one('SELECT substring(data FROM $2::integer FOR $3::integer) AS bytes FROM media WHERE path=$1',[path,start+1,length]))?.bytes
+  };
+}

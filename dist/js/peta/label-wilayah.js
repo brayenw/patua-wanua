@@ -17,7 +17,7 @@ const regionLabelAnchors = {
   "Kabupaten Kepulauan Siau Tagulandang Biaro": [2.77131, 125.40888]
 };
 
-function addRegionLabels(map, getActiveLabel) {
+export function addRegionLabels(map, getActiveLabel) {
   const layer = document.createElement('div');
   layer.className = 'map-label-layer';
   layer.setAttribute('aria-hidden', 'true');

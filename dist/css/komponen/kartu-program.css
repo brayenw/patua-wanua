@@ -1,0 +1,14 @@
+.programs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.program { padding: clamp(1.3rem, 3.5vw, 2.8rem); border-radius: .5rem; }
+.program-patua { background: #c8e5b6; color: var(--ink); }
+.program-wanua { background: #b9e3f6; }
+.tag { width: fit-content; border: 1px solid currentColor; border-radius: 2rem; padding: .2rem .75rem; font-size: .875rem; }
+.program-patua .tag { color: var(--green); }
+.program h3 { margin-top: 1.2rem; }
+.program-logo { display: block; width: auto; height: clamp(3rem, 5vw, 3.8rem); max-width: 100%; object-fit: contain; }
+.program-name { margin: .45rem 0 .85rem; font-weight: 800; }
+.program p:last-child { max-width: 29rem; }
+
+@media (max-width: 43rem) {
+  .programs { grid-template-columns: 1fr; }
+}

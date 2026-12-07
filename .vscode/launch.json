@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Buka situs PATUA WANUA",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/preview.mjs",
+      "console": "internalConsole",
+      "serverReadyAction": {
+        "pattern": "(http://127\\.0\\.0\\.1:\\d+/)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    }
+  ]
+}

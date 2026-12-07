@@ -1,0 +1,219 @@
+const {spawn} = require('node:child_process');
+const {randomUUID} = require('node:crypto');
+const assert = require('node:assert/strict');
+const key=randomUUID().slice(0,8);
+const recoveryCode=require('node:crypto').randomBytes(24).toString('base64url');
+const child=spawn(process.execPath,['preview.mjs'],{env:{...process.env,NODE_ENV:'test',DATABASE_URL:'',PORT:'0',REGISTRATION_TEST:'1',PATUA_TEST_PASSWORD:key,PATUA_TEST_RECOVERY:recoveryCode},stdio:['ignore','pipe','inherit']});
+const timer=setTimeout(()=>child.kill(),60000);
+(async()=>{
+const {once}=require('node:events');
+const [line]=await Promise.race([
+  once(child.stdout,'data'),
+  once(child,'exit').then(([code])=>{throw Error('Server uji berhenti sebelum siap ('+code+').')})
+]);
+const url=line.toString().trim();
+const api=url+'api/admin';
+const headers={'Content-Type':'application/json'};
+assert.equal((await fetch(api)).status,401);
+const loginPage = await fetch(url+'admin');
+assert.equal(new URL(loginPage.url).pathname, '/login-admin.html');
+assert((await loginPage.text()).includes('Masuk ke dashboard'));
+const sessionUrl = api + '/session';
+const attempt = password => fetch(sessionUrl,{method:'POST',headers,body:JSON.stringify({username:'admin.uji',password})});
+assert.equal((await attempt('wrong')).status,401);
+assert.equal((await fetch(api,{headers:{Authorization:'Bearer '+key}})).status,401);
+const login = await attempt(key);
+assert.equal(login.status,200);
+const cookie = login.headers.get('set-cookie').split(';')[0];
+const sessionHeaders = {Cookie:cookie, 'Content-Type':'application/json'};
+assert.equal((await fetch(api,{headers:sessionHeaders})).status,200);
+assert.equal(new URL((await fetch(url+'admin',{headers:sessionHeaders})).url).pathname,'/admin.html');
+const state=await (await fetch(api,{headers:sessionHeaders})).json();
+assert.equal(state.regions.length,15);
+const registration = {requestId:randomUUID(),program:'PATUA',nama:'Uji',email:'uji@example.org',whatsapp:'0812 3456-7890',wilayah:state.regions[0]};
+const listUrl = api + '/pendaftaran';
+const excelUrl = listUrl + '/excel';
+async function exportSheet() {
+  const response = await fetch(excelUrl,{headers:sessionHeaders});
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('content-disposition'),/attachment;.*\.xlsx/);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  const book = new (require('exceljs').Workbook)();
+  await book.xlsx.load(Buffer.from(await response.arrayBuffer()));
+  return book.getWorksheet('Pendaftar 2027');
+}
+assert.equal((await fetch(excelUrl)).status,401);
+assert.equal((await exportSheet()).rowCount,1);
+const readRegistrations = async (suffix = '') => (await fetch(listUrl + suffix,{headers:sessionHeaders})).json();
+assert.equal((await fetch(listUrl)).status,401);
+assert.deepEqual(await readRegistrations(),{pendaftar:[],berikutnya:null});
+const register=async()=> (await (await fetch(url+'api/pendaftaran-2027',{method:'POST',headers,body:JSON.stringify(registration)})).json()).nomor;
+for (const whatsapp of [undefined, 'nomor salah', '0812']) {
+  const invalid = await fetch(url+'api/pendaftaran-2027',{method:'POST',headers,body:JSON.stringify({...registration,whatsapp})});
+  assert.equal(invalid.status,422);
+}
+for (const origin of ['http://127.0.0.1:5500','http://localhost:5500']) {
+  const endpoint = url+'api/pendaftaran-2027';
+  const preflight = await fetch(endpoint,{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'),origin);
+  const sent = await fetch(endpoint,{method:'POST',headers:{...headers,Origin:origin},body:JSON.stringify(registration)});
+  assert.equal(sent.status,200);
+  assert.equal(sent.headers.get('access-control-allow-origin'),origin);
+  assert.match((await sent.json()).nomor,/^PATUA-2027-/);
+}
+const receipt=await register();
+assert.match(receipt,/^PATUA-2027-/);
+assert.equal(await register(),receipt);
+const saved = (await readRegistrations()).pendaftar;
+assert.equal(saved.length,1);
+assert.deepEqual(saved[0],{nomor:receipt,program:registration.program,nama:registration.nama,email:registration.email,
+  whatsapp:'+6281234567890',wilayah:registration.wilayah,waktu:new Date(saved[0].waktu).toISOString()});
+for (let i=0; i<25; i++) {
+  registration.requestId = randomUUID();
+  registration.program = 'WANUA';
+  await register();
+}
+const firstPage = await readRegistrations();
+assert.equal(firstPage.pendaftar.length,25);
+assert.equal(firstPage.berikutnya,firstPage.pendaftar.at(-1).nomor);
+assert.equal(firstPage.pendaftar[0].program,'WANUA');
+const lastPage = await readRegistrations('?setelah=' + encodeURIComponent(firstPage.berikutnya));
+assert.deepEqual(lastPage,{pendaftar:saved,berikutnya:null});
+const sheet = await exportSheet();
+assert.equal(sheet.rowCount,27);
+assert.deepEqual(sheet.getRow(1).values.slice(1),['Nomor bukti','Program','Nama lengkap','Email','Nomor WhatsApp','Kabupaten atau kota','Waktu pendaftaran (WITA)']);
+assert.deepEqual(sheet.getRow(27).values.slice(1,7),[receipt,'PATUA',saved[0].nama,saved[0].email,saved[0].whatsapp,saved[0].wilayah]);
+assert.equal(sheet.getCell('G27').value.getTime(),Date.parse(saved[0].waktu)+8*3600_000);
+console.log('OK: ekspor Excel admin, daftar kosong, seluruh halaman, nomor WhatsApp teks dan tanggal WITA.');
+console.log('OK: pendaftar PATUA dan WANUA, bukti pengiriman ulang, akses admin, urutan dan halaman berikutnya.');
+const video=await fetch(url+'video/rekap-2026.mp4',{headers:{Range:'bytes=0-31'}});
+assert.equal(video.status,206);
+assert.equal((await video.arrayBuffer()).byteLength,32);
+const put=(id,data,version=0)=>fetch(api+'/'+id,{method:'PUT',headers:sessionHeaders,body:JSON.stringify({revision:version,data})});
+const cards=state.informasi.data.slice(0,1);
+const initialHtml = await (await fetch(url)).text();
+for (const photo of ['lokakarya', 'lapangan', 'peserta']) {
+  const path = 'gambar/berita-' + photo + '.jpg';
+  assert(initialHtml.includes('src="' + path + '"'));
+  assert.equal((await fetch(url + path)).headers.get('content-type'), 'image/jpeg');
+}
+cards[0].title='Kartu <uji>';
+cards[0].photo='peserta';
+assert.equal((await put('informasi',cards)).status,200);
+assert.equal((await put('informasi',cards)).status,409);
+assert.equal((await put('informasi',[{...cards[0],url:'javascript:1'}],1)).status,422);
+const profiles = state.profil.data;
+assert.equal(profiles.length, 4);
+for (const profile of profiles) {
+  assert(initialHtml.includes(profile.name));
+  for (const asset of [profile.logo, profile.photo]) {
+    assert.equal((await fetch(url + asset)).status, 200);
+  }
+}
+profiles[0].name = 'Poktan <uji>';
+assert.equal((await put('profil',profiles)).status,200);
+assert.equal((await put('profil',[{...profiles[1], description:''}],1)).status,422);
+assert.equal((await put('profil',[{...profiles[0], logo:'javascript:0'}],1)).status,422);
+const html=await (await fetch(url)).text();
+assert.match(html, /<li><img class="info-photo" src="gambar\/berita-peserta\.jpg"[^>]+><h3>Kartu &lt;uji&gt;<\/h3>/);
+assert(html.includes('Poktan &lt;uji&gt;') && html.includes(profiles[1].description));
+async function upload(file, type, revision, auth = true) {
+  const form = new FormData();
+  form.set('payload',JSON.stringify({revision,data:cards}));
+  form.set('file-0',new Blob([file],{type}),'media');
+  return fetch(api+'/informasi',{method:'PUT',headers:auth ? {Cookie:cookie} : {},body:form});
+}
+const jpg = Buffer.from(await (await fetch(url+'gambar/berita-peserta.jpg')).arrayBuffer());
+assert.equal((await upload(jpg,'image/jpeg',1,false)).status,401);
+assert.equal((await upload(jpg,'video/mp4',1)).status,415);
+assert.equal((await upload(jpg,'image/jpeg',0)).status,409);
+const uploaded = await upload(jpg,'image/jpeg',1);
+assert.equal(uploaded.status,200);
+const imagePath = (await uploaded.json()).data[0].media;
+assert.match(imagePath,/^\/media-informasi\/[a-f0-9]{64}\.jpg$/);
+assert.deepEqual(Buffer.from(await (await fetch(new URL(imagePath,url))).arrayBuffer()),jpg);
+assert((await (await fetch(url)).text()).includes('src="'+imagePath+'"'));
+const clip = Buffer.from(await (await fetch(url+'video/rekap-2026.mp4',{headers:{Range:'bytes=0-4095'}})).arrayBuffer());
+const movie = await upload(clip,'video/mp4',2);
+assert.equal(movie.status,200);
+const moviePath = (await movie.json()).data[0].media;
+const refreshed = await (await fetch(api,{headers:sessionHeaders})).json();
+assert.equal(refreshed.informasi.data[0].media,moviePath);
+assert((await (await fetch(url)).text()).includes('<video class="info-photo" src="'+moviePath+'"'));
+const ranged = await fetch(new URL(moviePath,url),{headers:{Range:'bytes=8-31'}});
+assert.equal(ranged.status,206);
+assert.equal(ranged.headers.get('content-type'),'video/mp4');
+assert.deepEqual(Buffer.from(await ranged.arrayBuffer()),clip.subarray(8,32));
+assert.equal((await put('informasi',cards,3)).status,200);
+console.log('OK: unggahan gambar/video, publikasi, rentang video, revisi dan kembali ke foto bawaan.');
+const counts=state.peta.data;const region=state.regions[0];
+counts.patua[region]=0;delete counts.wanua[region];
+assert.equal((await put('peta',counts)).status,200);
+assert.equal((await (await fetch(url+'data/patua.json')).json())[region],0);
+assert.equal((await (await fetch(url+'data/wanua.json')).json())[region],undefined);
+counts.patua[region]=-1;assert.equal((await put('peta',counts,1)).status,422);
+assert.equal((await fetch(sessionUrl,{method:'DELETE',headers:sessionHeaders})).status,200);
+assert.equal((await fetch(api,{headers:sessionHeaders})).status,401);
+console.log('OK: login, 15 wilayah, 3 editor, tampilan publik, validasi dan konflik.');
+const accountUrl=api+'/account';
+const recoveryUrl=api+'/recovery';
+const post=(endpoint,body,h=headers)=>fetch(endpoint,{method:'POST',headers:h,body:JSON.stringify(body)});
+assert.equal((await fetch(accountUrl)).status,401);
+assert.equal(new URL((await fetch(url+'akun-admin.html')).url).pathname,'/login-admin.html');
+const recoveryPage=await fetch(url+'lupa-sandi.html');
+assert.equal(recoveryPage.status,200);
+const recoveryHtml=await recoveryPage.text();
+assert(recoveryHtml.includes('href="patuawanua-pemulihan:akun"'));
+assert(!recoveryHtml.includes('npm.cmd'));
+const cookieOf=res=>({...headers,Cookie:res.headers.get('set-cookie').split(';')[0]});
+const beforeReset=cookieOf(await attempt(key));
+const resetPassword=randomUUID().slice(0,8);
+assert.equal((await post(recoveryUrl,{code:'x'.repeat(32),newPassword:resetPassword})).status,401);
+for (const length of [7,9]) {
+  assert.equal((await post(recoveryUrl,{code:recoveryCode,newPassword:'x'.repeat(length)})).status,422);
+}
+assert.equal((await post(recoveryUrl,{code:recoveryCode,newPassword:resetPassword})).status,200);
+assert.equal((await post(recoveryUrl,{code:recoveryCode,newPassword:resetPassword})).status,401);
+assert.equal((await fetch(api,{headers:beforeReset})).status,401);
+assert.equal((await attempt(key)).status,401);
+const afterReset=cookieOf(await attempt(resetPassword));
+assert.equal((await (await fetch(accountUrl,{headers:afterReset})).json()).username,'admin.uji');
+const change={username:'pengelola.uji',password:resetPassword,newPassword:randomUUID().slice(0,8)};
+assert.equal((await post(accountUrl,change)).status,401);
+assert.equal((await post(accountUrl,{...change,password:'wrong'},afterReset)).status,401);
+for (const length of [7,9]) {
+  assert.equal((await post(accountUrl,{...change,newPassword:'x'.repeat(length)},afterReset)).status,422);
+}
+assert.equal((await post(accountUrl,change,afterReset)).status,200);
+assert.equal((await fetch(accountUrl,{headers:afterReset})).status,401);
+assert.equal((await attempt(resetPassword)).status,401);
+assert.equal((await post(sessionUrl,{username:change.username,password:change.newPassword})).status,200);
+console.log('OK: pemulihan sekali pakai, nama pengguna, ganti kata sandi, dan pencabutan sesi.');
+await checkWindowsRecovery();
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{clearTimeout(timer);child.kill()});
+
+async function checkWindowsRecovery() {
+  const {Client}=require('pg');
+  const {credentials,connection,resetFromWindows}=await import('../database.mjs');
+  const {passwordHash}=await import('../admin-api.mjs');
+  const db=new Client(connection(credentials('app')));
+  await db.connect();
+  try {
+    await db.query('CREATE TEMP TABLE admin_account (LIKE public.admin_account INCLUDING ALL)');
+    await db.query('SET search_path TO pg_temp');
+    const oldSalt=Buffer.alloc(32,1);
+    await db.query(`INSERT INTO admin_account(singleton,username,salt,hash,recovery_digest,recovery_until)
+      VALUES(true,'pengelola.uji',$1,$2,$1,now())`,[oldSalt,Buffer.alloc(64)]);
+    await assert.rejects(resetFromWindows(db,'pendek'));
+    await assert.rejects(resetFromWindows(db,'x'.repeat(9)));
+    const password='🌱' + randomUUID().slice(0,7);
+    assert.equal(await resetFromWindows(db,password),'pengelola.uji');
+    const {rows:[account]}=await db.query('SELECT * FROM admin_account');
+    assert(!account.salt.equals(oldSalt));
+    assert.deepEqual(account.hash,await passwordHash(password,account.salt));
+    assert.equal(account.recovery_digest,null);
+    assert.equal(account.recovery_until,null);
+    console.log('OK: pemulihan Windows pada akun sementara.');
+  } finally {await db.end();}
+}

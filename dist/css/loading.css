@@ -1,0 +1,31 @@
+.is-loading {
+  background-color: var(--skeleton-base, #dce6ed);
+  background-image: linear-gradient(105deg, transparent 36%, var(--skeleton-glint, #ffffffac) 50%, transparent 64%);
+  background-size: 240% 100%;
+  background-position: 100% 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-loading { animation: skeleton-shimmer 1.5s ease-in-out .18s infinite; }
+  @keyframes skeleton-shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: -75% 0; }
+  }
+}
+.hero-buffer {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  --skeleton-base: #12354c38;
+  --skeleton-glint: #d7edff48;
+}
+.dashboard-skeleton {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  border-radius: .85rem;
+  background: white;
+}
+.dashboard-skeleton[hidden] { display: none; }
+.dashboard-skeleton span { height: 3rem; border-radius: .5rem; }
+.dashboard-skeleton span:first-child { height: 1.4rem; width: 38%; }

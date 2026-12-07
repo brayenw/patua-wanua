@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Kenali PATUA dan WANUA, program pendampingan petani dan wirausaha dari Bank Indonesia Sulawesi Utara.">
+  <title>PATUA dan WANUA | Sulawesi Utara</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="vendor/lenis/lenis.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/komponen/header.css">
+  <link rel="stylesheet" href="css/komponen/footer.css">
+  <link rel="stylesheet" href="css/komponen/kartu-program.css">
+  <link rel="stylesheet" href="css/komponen/kartu-peserta.css">
+  <link rel="stylesheet" href="css/komponen/unggulan.css">
+  <link rel="stylesheet" href="css/loading.css">
+  <link rel="stylesheet" href="css/transisi-gulir.css">
+  <link rel="stylesheet" href="css/transisi-halaman.css">
+  <script defer src="js/loading-images.js"></script>
+  <script defer src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="js/peta/peta.js"></script>
+  <script defer src="js/daftar.js"></script>
+  <script defer src="js/menu.js"></script>
+  <script defer src="js/informasi.js"></script>
+  <script defer src="js/profil.js"></script>
+  <script defer src="vendor/gsap/gsap.min.js"></script>
+  <script defer src="vendor/gsap/ScrollTrigger.min.js"></script>
+  <script defer src="vendor/lenis/lenis.min.js"></script>
+  <script defer src="js/gulir-halus.js"></script>
+  <script defer src="vendor/gsap/SplitText.min.js"></script>
+  <script defer src="js/animasi-judul.js"></script>
+  <script defer src="vendor/motion/motion.js"></script>
+  <script defer src="js/animasi-kartu.js"></script>
+</head>
+<body>
+  <!-- include: header -->
+  <main id="utama">
+    <section class="hero" aria-labelledby="judul">
+      <video class="hero-video" muted loop playsinline preload="none" poster="gambar/rekap-2026.jpg" src="video/rekap-2026.mp4" aria-hidden="true"></video>
+      <span class="hero-buffer" aria-hidden="true"></span>
+      <div class="wrap hero-inner">
+        <p class="eyebrow"><span></span> Sulawesi Utara</p>
+        <h1 id="judul">PATUA <i>&amp;</i><br>WANUA</h1>
+        <p class="intro">Program Bank Indonesia Sulawesi Utara untuk membantu petani dan wirausaha lokal mengembangkan usaha.</p>
+        <a class="button button-light" href="#daftar">Daftar Program</a>
+      </div>
+    </section>
+
+    <section class="wrap section" id="program" aria-labelledby="judul-program">
+      <div class="section-heading">
+        <h2 id="judul-program">Kenali dua jalur program</h2>
+        <p>Pelajari fokus pendampingan masing-masing jalur.</p>
+      </div>
+      <!-- include: kartu-program -->
+    </section>
+
+    <section class="activities" id="pendampingan" aria-labelledby="judul-kegiatan">
+      <div class="wrap section activities-grid">
+        <div>
+          <h2 id="judul-kegiatan">Seperti apa<br>pendampingannya?</h2>
+          <p>Laporan Bank Indonesia mencatat kegiatan berikut dalam pelaksanaan program tahun 2026.</p>
+        </div>
+        <dl>
+          <div>
+            <dt>Bootcamp kewirausahaan</dt>
+            <dd>Mindpreneur Bootcamp untuk PATUA dan Entrepreneur Bootcamp untuk WANUA membekali peserta dengan pola pikir kewirausahaan.</dd>
+          </div>
+          <div>
+            <dt>Pencatatan keuangan dengan SIAPIK</dt>
+            <dd>Peserta belajar mencatat transaksi dan menyusun laporan keuangan untuk mendukung akses pembiayaan.</dd>
+          </div>
+          <div>
+            <dt>Adaptasi iklim dan pengembangan usaha</dt>
+            <dd>Kegiatannya meliputi pelatihan iklim bersama BMKG Sulawesi Utara, sosialisasi legalitas usaha, dan pengenalan pemasaran digital.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- include: unggulan/unggulan -->
+
+    <!-- include: peta -->
+
+    <section class="wrap section" id="informasi" aria-labelledby="judul-informasi">
+      <div class="info-heading">
+        <h2 id="judul-informasi">Informasi program</h2>
+        <div class="info-controls" hidden>
+          <span class="info-position"></span>
+          <button type="button" aria-label="Gulir informasi ke kiri" aria-controls="kartu-informasi" disabled>←</button>
+          <button type="button" aria-label="Gulir informasi ke kanan" aria-controls="kartu-informasi">→</button>
+        </div>
+      </div>
+      <ul id="kartu-informasi" class="info-track" aria-labelledby="judul-informasi" tabindex="0"><!-- content:informasi --></ul>
+    </section>
+    <section id="daftar" class="wrap section" aria-labelledby="judul-daftar">
+      <div class="section-heading">
+        <h2 id="judul-daftar">Pendaftaran program 2027</h2>
+        <p>Pilih program, lalu isi nama lengkap, email, nomor WhatsApp, dan wilayah Anda. Simpan nomor bukti yang muncul setelah pendaftaran terkirim.</p>
+      </div>
+      <form id="form-daftar" class="registration" method="post" action="/api/pendaftaran-2027">
+        <label>Program pilihan
+          <select name="program" required><option value="">Pilih program</option><option value="PATUA">PATUA · Petani</option><option value="WANUA">WANUA · Wirausaha</option></select>
+        </label>
+        <label>Nama lengkap<input name="nama" autocomplete="name" maxlength="120" required></label>
+        <label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+        <label>Nomor WhatsApp<input type="tel" name="whatsapp" autocomplete="tel" maxlength="32" placeholder="Contoh 0812 3456 7890" required></label>
+        <label>Kabupaten atau kota
+          <select name="wilayah" required>
+            <option value="">Pilih wilayah</option>
+                <option>Kabupaten Bolaang Mongondow</option>
+                <option>Kabupaten Bolaang Mongondow Selatan</option>
+                <option>Kabupaten Bolaang Mongondow Timur</option>
+                <option>Kabupaten Bolaang Mongondow Utara</option>
+                <option>Kabupaten Kepulauan Sangihe</option>
+                <option>Kabupaten Kepulauan Siau Tagulandang Biaro</option>
+                <option>Kabupaten Kepulauan Talaud</option>
+                <option>Kabupaten Minahasa</option>
+                <option>Kabupaten Minahasa Selatan</option>
+                <option>Kabupaten Minahasa Tenggara</option>
+                <option>Kabupaten Minahasa Utara</option>
+                <option>Kota Bitung</option>
+                <option>Kota Kotamobagu</option>
+                <option>Kota Manado</option>
+                <option>Kota Tomohon</option>
+          </select>
+        </label>
+        <button class="button button-dark" type="submit" disabled>Kirim pendaftaran</button>
+        <noscript>Aktifkan JavaScript untuk mengirim pendaftaran.</noscript>
+      </form>
+      <p id="hasil-daftar" role="status" tabindex="-1"></p>
+    </section>
+  </main>
+  <!-- include: footer -->
+  <script src="js/video.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node preview.mjs",
+    "build": "node build.mjs",
+    "start:hosting": "node siapkan-hosting.mjs && node preview.mjs",
+    "hosting:pulihkan": "node siapkan-hosting.mjs pulihkan",
+    "db:setup": "node siapkan-database.mjs",
+    "db:start": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./postgres-lokal.ps1",
+    "sandi-admin": "node akun-lokal.mjs",
+    "pulihkan-admin": "powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File ./pulihkan-akun.ps1",
+    "sandi-db": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./postgres-lokal.ps1 -CopyDatabasePassword",
+    "test": "node test/admin.cjs"
+  },
+  "dependencies": {
+    "exceljs": "4.4.0",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "embedded-postgres": "19.0.0-beta.20"
+  }
+}

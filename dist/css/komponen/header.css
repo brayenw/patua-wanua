@@ -1,0 +1,50 @@
+:root {
+  --header-height: 4.5rem;
+  scroll-padding-top: var(--header-height);
+}
+
+.skip { position: absolute; z-index: 2; padding: .7rem 1rem; background: white; transform: translateY(-110%); }
+.skip:focus { transform: translateY(0); }
+.bar { min-height: var(--header-height); display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  isolation: isolate;
+  background-color: #e5f0f8;
+  background-image:
+    linear-gradient(105deg, #f6fafffa 10%, #edf5fbe0 42%, #dcecf7c7 72%, #eaf4fbef 94%),
+    url('../../gambar/tenun-bentenan.png');
+  background-size: 100% 100%, 9rem 6rem;
+  background-position: center;
+  box-shadow: inset 0 -1px #adc9de;
+}
+
+.header-logos { display: inline-flex; align-items: center; gap: clamp(.65rem, 1.5vw, 1.3rem); max-width: 100%; }
+.header-logos img { display: block; height: clamp(2rem, 4.5vw, 3.15rem); width: auto; mix-blend-mode: multiply; }
+.header nav { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
+.header-menu { position: relative; }
+.header-menu summary { padding: .55rem .5rem; cursor: pointer; font-size: .9rem; font-weight: 700; }
+.header-menu summary:focus-visible { outline: 3px solid #b15b2d; }
+.header-links { position: absolute; z-index: 10; right: 0; top: 100%; min-width: 9.5rem; padding: .35rem; background: white; border: 1px solid #ced9ce; border-radius: .5rem; box-shadow: 0 .35rem 1rem #14291a19; }
+.header-register { background: var(--green); color: white; white-space: nowrap; }
+@media (max-width: 30rem) {
+  .header-logos { gap: .4rem; }
+  .header-logos img { height: clamp(1.25rem, 5.8vw, 1.75rem); }
+  .header nav { gap: .15rem; }
+}
+.header nav a { display: block; padding: .55rem clamp(.45rem, 1vw, .85rem); border-radius: .4rem; font-weight: 700; font-size: .9rem; text-decoration: none; }
+.header nav a:is(:hover, :focus-visible) { background-color: var(--green); color: white; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .header-menu[open] .header-links { animation: menu-slide-in 160ms ease-out; }
+}
+
+@keyframes menu-slide-in {
+  from { opacity: 0; transform: translateY(-.35rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 43rem) {
+  .bar { flex-wrap: wrap; gap: .35rem 1rem; padding-block: .75rem; }
+}

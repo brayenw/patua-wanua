@@ -1,38 +1,71 @@
 <!doctype html>
+<!-- Dihasilkan dari src/index.html. Jalankan node build.mjs setelah mengubah HTML di src/. -->
 <html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Kenali PATUA dan WANUA, program pendampingan petani dan wirausaha dari Bank Indonesia Sulawesi Utara.">
   <title>PATUA dan WANUA | Sulawesi Utara</title>
-  <link rel="stylesheet" href="leaflet/leaflet.css">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="leaflet/leaflet.js"></script>
-  <script defer src="label-wilayah.js"></script>
-  <script defer src="peta.js"></script>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="vendor/lenis/lenis.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/komponen/header.css">
+  <link rel="stylesheet" href="css/komponen/footer.css">
+  <link rel="stylesheet" href="css/komponen/kartu-program.css">
+  <link rel="stylesheet" href="css/komponen/kartu-peserta.css">
+  <link rel="stylesheet" href="css/komponen/unggulan.css">
+  <link rel="stylesheet" href="css/loading.css">
+  <link rel="stylesheet" href="css/transisi-gulir.css">
+  <link rel="stylesheet" href="css/transisi-halaman.css">
+  <script defer src="js/loading-images.js"></script>
+  <script defer src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="js/peta/peta.js"></script>
+  <script defer src="js/daftar.js"></script>
+  <script defer src="js/menu.js"></script>
+  <script defer src="js/informasi.js"></script>
+  <script defer src="js/profil.js"></script>
+  <script defer src="vendor/gsap/gsap.min.js"></script>
+  <script defer src="vendor/gsap/ScrollTrigger.min.js"></script>
+  <script defer src="vendor/lenis/lenis.min.js"></script>
+  <script defer src="js/gulir-halus.js"></script>
+  <script defer src="vendor/gsap/SplitText.min.js"></script>
+  <script defer src="js/animasi-judul.js"></script>
+  <script defer src="vendor/motion/motion.js"></script>
+  <script defer src="js/animasi-kartu.js"></script>
 </head>
 <body>
   <a class="skip" href="#utama">Ke isi halaman</a>
   <header class="header">
     <div class="wrap bar">
-      <a class="wordmark" href="#utama">PATUA <span>&amp;</span> WANUA</a>
+      <a class="header-logos" href="#utama" aria-label="PATUA dan WANUA — beranda">
+        <img src="gambar/logo-patua.jpg" alt="PATUA">
+        <img src="gambar/logo-wanua.jpg" alt="WANUA">
+      </a>
       <nav aria-label="Navigasi utama">
-        <a href="#program">Program</a>
-        <a href="#pendampingan">Pendampingan</a>
-        <a href="#peta">Peta</a>
-        <a href="#informasi">Informasi</a>
+        <details class="header-menu">
+          <summary>Menu</summary>
+          <div class="header-links">
+            <a href="#program">Program</a>
+            <a href="#pendampingan">Pendampingan</a>
+            <a href="#unggulan">Direktori profil</a>
+            <a href="#peta">Peta</a>
+            <a href="#informasi">Informasi</a>
+          </div>
+        </details>
+        <a class="header-register" href="#daftar">Daftar</a>
       </nav>
     </div>
   </header>
   <main id="utama">
     <section class="hero" aria-labelledby="judul">
+      <video class="hero-video" muted loop playsinline preload="none" poster="gambar/rekap-2026.jpg" src="video/rekap-2026.mp4" aria-hidden="true"></video>
+      <span class="hero-buffer" aria-hidden="true"></span>
       <div class="wrap hero-inner">
         <p class="eyebrow"><span></span> Sulawesi Utara</p>
         <h1 id="judul">PATUA <i>&amp;</i><br>WANUA</h1>
         <p class="intro">Program Bank Indonesia Sulawesi Utara untuk membantu petani dan wirausaha lokal mengembangkan usaha.</p>
-        <a class="button button-light" href="#program">Kenali program</a>
+        <a class="button button-light" href="#daftar">Daftar Program</a>
       </div>
-      <a class="credit" href="https://unsplash.com/photos/an-aerial-view-of-a-green-rice-field-5VtMfxRGhso">Foto ilustrasi sawah di Bali · Geio Tischler</a>
     </section>
 
     <section class="wrap section" id="program" aria-labelledby="judul-program">
@@ -43,13 +76,13 @@
       <div class="programs">
         <article class="program program-patua">
           <p class="tag">Pertanian</p>
-          <h3>PATUA</h3>
+          <h3><img class="program-logo" src="gambar/kartu-patua.png" alt="PATUA"></h3>
           <p class="program-name">Petani Unggulan Sulawesi Utara</p>
           <p>Pendampingan bagi petani untuk memperkuat keterampilan budidaya, pengelolaan produksi, dan pengembangan usaha tani.</p>
         </article>
         <article class="program program-wanua">
           <p class="tag">Kewirausahaan</p>
-          <h3>WANUA</h3>
+          <h3><img class="program-logo" src="gambar/kartu-wanua.png" alt="WANUA"></h3>
           <p class="program-name">Wirausaha Unggulan Sulawesi Utara</p>
           <p>Pendampingan bagi pelaku UMKM untuk mengelola usaha, mengembangkan pemasaran, dan memperluas jangkauan pasar.</p>
         </article>
@@ -79,6 +112,59 @@
       </div>
     </section>
 
+    <section class="wrap section" id="unggulan" aria-labelledby="judul-profil">
+      <div class="section-heading">
+        <h2 id="judul-profil">Direktori profil PATUA &amp; WANUA</h2>
+        <p>Temukan kelompok tani dan UMKM Sulawesi Utara. Profil, foto ilustrasi, dan kontak di bawah menggunakan data contoh.</p>
+      </div>
+      <div id="pencarian-profil" class="profile-tools" hidden>
+        <label>Cari profil<input type="search" id="cari-profil" placeholder="Nama, wilayah, produk, atau komoditas" aria-controls="daftar-profil"></label>
+        <label>Program<select id="program-profil" aria-controls="daftar-profil"><option value="">Semua program</option><option>PATUA</option><option>WANUA</option></select></label>
+      </div>
+      <p id="jumlah-profil" class="profile-status" role="status"></p>
+      <div id="daftar-profil" class="profile-grid"><!-- content:profil --><article class="profile-card" data-program="PATUA">
+        <img class="profile-photo" src="gambar/profil/lereng.jpg" alt="Kopi robusta" loading="lazy" decoding="async">
+        <div class="profile-body"><div class="profile-identity">
+          <img class="profile-logo" src="gambar/profil/lereng.svg" alt="Logo Poktan Lereng Embun" loading="lazy">
+          <div><span class="profile-program">PATUA · Poktan</span>
+            <h3>Poktan Lereng Embun</h3><p class="profile-region">Kabupaten Bolaang Mongondow</p></div></div>
+          <p><strong>Komoditas utama</strong><br>Kopi robusta</p>
+
+          <p class="profile-contact"><strong>Narahubung poktan</strong>Nara Embun · 08xx-xxxx-0001</p>
+        </div></article>
+<article class="profile-card" data-program="WANUA">
+        <img class="profile-photo" src="gambar/profil/sangrai.jpg" alt="Kopi bubuk sangrai" loading="lazy" decoding="async">
+        <div class="profile-body"><div class="profile-identity">
+          <img class="profile-logo" src="gambar/profil/sangrai.svg" alt="Logo Sangrai Pagi" loading="lazy">
+          <div><span class="profile-program">WANUA · UMKM</span>
+            <h3>Sangrai Pagi</h3><p class="profile-region">Kota Kotamobagu</p></div></div>
+          <p><strong>Produk utama</strong><br>Kopi bubuk sangrai</p>
+          <p class="profile-description">Biji robusta disangrai dalam kelompok kecil, lalu digiling untuk seduhan kopi tubruk.</p>
+          <p class="profile-contact"><strong>Narahubung UMKM</strong>Rina Pagi · 08xx-xxxx-0002</p>
+        </div></article>
+<article class="profile-card" data-program="PATUA">
+        <img class="profile-photo" src="gambar/profil/kebun.jpg" alt="Tomat segar" loading="lazy" decoding="async">
+        <div class="profile-body"><div class="profile-identity">
+          <img class="profile-logo" src="gambar/profil/kebun.svg" alt="Logo Poktan Kebun Fajar" loading="lazy">
+          <div><span class="profile-program">PATUA · Poktan</span>
+            <h3>Poktan Kebun Fajar</h3><p class="profile-region">Kabupaten Minahasa Selatan</p></div></div>
+          <p><strong>Komoditas utama</strong><br>Tomat segar</p>
+
+          <p class="profile-contact"><strong>Narahubung poktan</strong>Ardi Fajar · 08xx-xxxx-0003</p>
+        </div></article>
+<article class="profile-card" data-program="WANUA">
+        <img class="profile-photo" src="gambar/profil/dapur.jpg" alt="Sambal tomat" loading="lazy" decoding="async">
+        <div class="profile-body"><div class="profile-identity">
+          <img class="profile-logo" src="gambar/profil/dapur.svg" alt="Logo Dapur Bara Pagi" loading="lazy">
+          <div><span class="profile-program">WANUA · UMKM</span>
+            <h3>Dapur Bara Pagi</h3><p class="profile-region">Kota Tomohon</p></div></div>
+          <p><strong>Produk utama</strong><br>Sambal tomat</p>
+          <p class="profile-description">Sambal rumahan berbahan tomat matang dan cabai, dikemas dalam stoples kecil untuk pendamping nasi.</p>
+          <p class="profile-contact"><strong>Narahubung UMKM</strong>Mira Bara · 08xx-xxxx-0004</p>
+        </div></article><!-- end:profil --></div>
+      <button hidden id="reset-profil" type="button">Tampilkan semua profil</button>
+    </section>
+
     <section class="wrap section map-section" id="peta" aria-labelledby="judul-peta">
       <div class="section-heading">
         <h2 id="judul-peta">Jelajahi Sulawesi Utara</h2>
@@ -102,7 +188,7 @@
             <p id="jumlah-wilayah" role="status">Memuat daftar wilayah…</p>
             <div class="map-program-columns" id="kolom-program" aria-hidden="true"></div>
           </div>
-          <ul id="daftar-wilayah" aria-label="Daftar kabupaten dan kota"></ul>
+          <ul id="daftar-wilayah" data-lenis-prevent aria-label="Daftar kabupaten dan kota"></ul>
           <div class="map-empty" id="wilayah-kosong" hidden>
             <p>Coba kata kunci atau jenis wilayah lain.</p>
             <button type="button" id="hapus-filter">Hapus filter</button>
@@ -127,6 +213,10 @@
               <li><span class="map-swatch swatch-selected"></span>Dipilih</li>
             </ul>
           </div>
+          <dl class="participant-cards" aria-label="Jumlah peserta kumulatif" aria-live="polite" aria-atomic="true">
+            <div><dt>Peserta PATUA</dt><dd id="total-patua">Memuat…</dd></div>
+            <div><dt>Peserta WANUA</dt><dd id="total-wanua">Memuat…</dd></div>
+          </dl>
         </div>
       </div>
       <p class="map-source" id="sumber-peserta" hidden>Jumlah kumulatif berdasarkan daftar yang diterima. Total WANUA mencakup entri berlabel “Existing WUBI”. Tanda — berarti wilayah belum tercantum dalam daftar program tersebut.</p>
@@ -135,18 +225,112 @@
     </section>
 
     <section class="wrap section" id="informasi" aria-labelledby="judul-informasi">
-      <div class="info-panel">
-        <div>
-          <h2 id="judul-informasi">Informasi resmi program</h2>
-          <p>Baca laporan Bank Indonesia Sulawesi Utara untuk melihat kegiatan dan perkembangan PATUA dan WANUA.</p>
+      <div class="info-heading">
+        <h2 id="judul-informasi">Informasi program</h2>
+        <div class="info-controls" hidden>
+          <span class="info-position"></span>
+          <button type="button" aria-label="Gulir informasi ke kiri" aria-controls="kartu-informasi" disabled>←</button>
+          <button type="button" aria-label="Gulir informasi ke kanan" aria-controls="kartu-informasi">→</button>
         </div>
-        <a class="button button-dark" href="https://www.bi.go.id/id/publikasi/laporan/lpp/Pages/Laporan-Perekonomian-Provinsi-Sulawesi-Utara-Agustus-2026.aspx">Baca laporan Bank Indonesia</a>
       </div>
+      <ul id="kartu-informasi" class="info-track" aria-labelledby="judul-informasi" tabindex="0"><!-- content:informasi --><li><img class="info-photo" src="gambar/berita-lokakarya.jpg" alt="Peserta berdiskusi mengelilingi meja saat lokakarya usaha." width="720" height="406" loading="lazy" decoding="async"><h3>Laporan Bank Indonesia</h3><p>Baca laporan Bank Indonesia Sulawesi Utara untuk melihat kegiatan dan perkembangan PATUA dan WANUA.</p><a href="https://www.bi.go.id/id/publikasi/laporan/lpp/Pages/Laporan-Perekonomian-Provinsi-Sulawesi-Utara-Agustus-2026.aspx">Baca laporan Agustus 2026</a></li>
+<li><img class="info-photo" src="gambar/berita-lapangan.jpg" alt="Peserta PATUA berlatih membuat pupuk di lapangan." width="720" height="406" loading="lazy" decoding="async"><h3>Sebaran peserta</h3><p>Lihat jumlah peserta PATUA dan WANUA menurut kabupaten dan kota di Sulawesi Utara.</p><a href="#peta">Jelajahi peta peserta</a></li>
+<li><img class="info-photo" src="gambar/berita-peserta.jpg" alt="Foto bersama peserta pelatihan WANUA." width="720" height="406" loading="lazy" decoding="async"><h3>Pendaftaran 2027</h3><p>Daftar untuk program petani PATUA atau program wirausaha WANUA di Sulawesi Utara.</p><a href="#daftar">Buka formulir pendaftaran</a></li><!-- end:informasi --></ul>
+    </section>
+    <section id="daftar" class="wrap section" aria-labelledby="judul-daftar">
+      <div class="section-heading">
+        <h2 id="judul-daftar">Pendaftaran program 2027</h2>
+        <p>Pilih program, lalu isi nama lengkap, email, nomor WhatsApp, dan wilayah Anda. Simpan nomor bukti yang muncul setelah pendaftaran terkirim.</p>
+      </div>
+      <form id="form-daftar" class="registration" method="post" action="/api/pendaftaran-2027">
+        <label>Program pilihan
+          <select name="program" required><option value="">Pilih program</option><option value="PATUA">PATUA · Petani</option><option value="WANUA">WANUA · Wirausaha</option></select>
+        </label>
+        <label>Nama lengkap<input name="nama" autocomplete="name" maxlength="120" required></label>
+        <label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+        <label>Nomor WhatsApp<input type="tel" name="whatsapp" autocomplete="tel" maxlength="32" placeholder="Contoh 0812 3456 7890" required></label>
+        <label>Kabupaten atau kota
+          <select name="wilayah" required>
+            <option value="">Pilih wilayah</option>
+                <option>Kabupaten Bolaang Mongondow</option>
+                <option>Kabupaten Bolaang Mongondow Selatan</option>
+                <option>Kabupaten Bolaang Mongondow Timur</option>
+                <option>Kabupaten Bolaang Mongondow Utara</option>
+                <option>Kabupaten Kepulauan Sangihe</option>
+                <option>Kabupaten Kepulauan Siau Tagulandang Biaro</option>
+                <option>Kabupaten Kepulauan Talaud</option>
+                <option>Kabupaten Minahasa</option>
+                <option>Kabupaten Minahasa Selatan</option>
+                <option>Kabupaten Minahasa Tenggara</option>
+                <option>Kabupaten Minahasa Utara</option>
+                <option>Kota Bitung</option>
+                <option>Kota Kotamobagu</option>
+                <option>Kota Manado</option>
+                <option>Kota Tomohon</option>
+          </select>
+        </label>
+        <button class="button button-dark" type="submit" disabled>Kirim pendaftaran</button>
+        <noscript>Aktifkan JavaScript untuk mengirim pendaftaran.</noscript>
+      </form>
+      <p id="hasil-daftar" role="status" tabindex="-1"></p>
     </section>
   </main>
-  <footer class="wrap footer">
-    <p class="wordmark">PATUA <span>&amp;</span> WANUA</p>
-    <p>Draf halaman informasi program</p>
+  <footer class="footer">
+    <div class="footer-content">
+      <!-- Ganti href dengan URL profil resmi dan teks social-name dengan nama akun. -->
+      <nav class="social-rail" aria-label="Media sosial program">
+        <a class="social-link social-facebook" href="https://www.facebook.com/share/1Dkgdeoa6o/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 22v-9h3l.5-3.5H14V7.3c0-1 .3-1.7 1.8-1.7H18V2.5c-.6-.1-1.6-.2-2.8-.2-2.9 0-4.9 1.8-4.9 5v2.2H7V13h3.3v9Z"/></svg>
+          <span class="social-name"><span class="social-platform">Facebook · </span>Bank Indonesia Manado</span>
+        </a>
+        <a class="social-link social-instagram" href="https://www.instagram.com/bank_indonesia_sulut?gwpx=MWN3ZjhvZmxhd3N5cQ==">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="17.5" cy="6.7" r="1.2" fill="currentColor"/></svg>
+          <span class="social-name"><span class="social-platform">Instagram · </span>@Bank_Indonesia_Sulut</span>
+        </a>
+        <a class="social-link social-whatsapp" href="https://wa.me/628114300997">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M21.5 11.8a9.4 9.4 0 0 1-14 8.2L2.5 21.5l1.4-5a9.4 9.4 0 1 1 17.6-4.7Z"/><path fill="currentColor" d="M8.2 6.6c-.6 0-1.5 1-1.5 2.2 0 2.6 4.6 7.9 8.1 7.9 1.1 0 2.4-.9 2.5-2.2 0-.2-.1-.4-.4-.5l-2.1-1c-.2-.1-.4-.1-.6.2l-.9 1c-.2.2-.3.2-.6.1-1.6-.8-2.8-1.9-3.6-3.4-.1-.2 0-.4.1-.5l.7-.9c.2-.2.2-.4.1-.6L9 6.9c-.1-.3-.4-.3-.8-.3Z"/></svg>
+          <span class="social-name">Humas KPWBI SULUT</span>
+        </a>
+        <a class="social-link social-youtube" href="https://youtube.com/@bankindonesiasulawesiutara?si=KY-A6zpbaTNsNr4c">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 4.5c-2.7 0-6.1.1-8 .6a3.1 3.1 0 0 0-2.2 2.2C1.4 8.8 1.4 11 1.4 12s0 3.2.4 4.7a3.1 3.1 0 0 0 2.2 2.2c1.9.5 5.3.6 8 .6s6.1-.1 8-.6a3.1 3.1 0 0 0 2.2-2.2c.4-1.5.4-3.7.4-4.7s0-3.2-.4-4.7A3.1 3.1 0 0 0 20 5.1c-1.9-.5-5.3-.6-8-.6Zm-2.1 4 6 3.5-6 3.5v-7Z"/></svg>
+          <span class="social-name">Bank Indonesia Sulawesi Utara</span>
+        </a>
+      </nav>
+    <div class="wrap footer-main">
+      <div class="footer-brand">
+        <img src="gambar/logo-bank-indonesia.png" width="768" height="141" alt="Bank Indonesia — Bank Sentral Republik Indonesia">
+        <p>Program PATUA dan WANUA<br>Sulawesi Utara</p>
+      </div>
+      <nav aria-labelledby="footer-menu">
+        <h2 id="footer-menu">Menu</h2>
+        <ul class="footer-links">
+          <li><a href="#utama">Beranda</a></li>
+          <li><a href="#unggulan">Direktori profil</a></li>
+          <li><a href="#program">Program</a></li>
+          <li><a href="#peta">Peta peserta</a></li>
+          <li><a href="#pendampingan">Pendampingan</a></li>
+          <li><a href="#informasi">Informasi</a></li>
+          <li><a href="#daftar">Pendaftaran</a></li>
+        </ul>
+      </nav>
+      <div>
+        <h2>Kantor Perwakilan </h2>
+        <!-- Ganti alamat, telepon, dan email contoh di bawah ini. -->
+        <address>
+          <p>95517 Jl. 17 Agustus Mo.56,Tj. Batu, Kec. Wanea<br>Kota Manado, Sulawesi Utara</p>
+          <p>Telepon <span>(0431) XXX XXXX</span><br>
+            Email <span>program@example.org</span></p>
+        </address>
+      </div>
+    </div>
+    </div>
+    <div class="footer-base">
+      <div class="wrap footer-base-inner">
+        <small>©Copyrigt 2026. Kantor Perwakilan Bank Indonesia Sulawesi Utara </small>
+        <a href="admin.html">Admin</a>
+      </div>
+    </div>
   </footer>
+  <script src="js/video.js"></script>
 </body>
 </html>
