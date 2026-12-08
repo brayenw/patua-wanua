@@ -1,8 +1,9 @@
 import pg from 'pg';
 import { randomBytes } from 'node:crypto';
 import { makeTables, seed, issueRecoveryCode } from './database.mjs';
-import { databaseOptions, hostingOrigin } from './hosting.mjs';
+import { databaseOptions, hosted, hostingOrigin } from './hosting.mjs';
 
+if (process.argv[2] === '--if-hosted' && !hosted) process.exit(0);
 const origin = hostingOrigin();
 const recovery = process.argv[2] === 'pulihkan';
 const db = new pg.Client(databaseOptions());

@@ -5,6 +5,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "prestart": "node siapkan-hosting.mjs --if-hosted",
     "start": "node preview.mjs",
     "build": "node build.mjs",
     "start:hosting": "node siapkan-hosting.mjs && node preview.mjs",
