@@ -122,7 +122,7 @@ function information(form, data) {
     updatePreview();
     file.addEventListener('change', updatePreview);
     card.addEventListener('media-saved', event => {
-      card.dataset.media = event.detail || '';
+      card.dataset.media = event.detail.media || '';
       file.value = '';
       updatePreview();
     });
@@ -191,21 +191,47 @@ function profiles(form, data) {
     }
     syncProgram();
     program.addEventListener('change', syncProgram);
-    field(fields, 'Logo usaha atau poktan (gambar/… atau https://…)', 'logo', item.logo || '', { limit: 2048 });
-    const photo = field(fields, 'Foto produk atau komoditas (gambar/… atau https://…)', 'photo', item.photo || '', { limit: 2048 });
-    function updatePhoto() {
-      const path = photo.value.trim();
-      thumb.hidden = !/^(gambar\/|https:\/\/)/i.test(path);
-      if (thumb.hidden) thumb.removeAttribute('src');
-      else thumb.src = path;
+    for (const [key, title] of [['logo', 'Logo usaha atau poktan'], ['photo', 'Foto produk atau komoditas']]) {
+      const label = element('label', title);
+      const file = element('input');
+      file.type = 'file';
+      file.name = key;
+      file.accept = 'image/jpeg,image/png';
+      file.dataset.saved = item[key] || '';
+      const preview = element('img', undefined, 'profile-image-preview');
+      preview.alt = 'Pratinjau ' + title.toLowerCase();
+      let objectUrl;
+      function updateImage() {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        const chosen = file.files[0];
+        file.required = !file.dataset.saved;
+        file.setCustomValidity(chosen && (!['image/jpeg', 'image/png'].includes(chosen.type) || chosen.size > maxMediaBytes)
+          ? 'Pilih gambar JPG atau PNG hingga 40 MB.' : '');
+        objectUrl = chosen && file.validity.valid ? URL.createObjectURL(chosen) : '';
+        const src = objectUrl || file.dataset.saved;
+        for (const image of key === 'photo' ? [preview, thumb] : [preview]) {
+          image.hidden = !src;
+          if (src) image.src = src;
+          else image.removeAttribute('src');
+        }
+      }
+      file.addEventListener('change', updateImage);
+      row.addEventListener('media-saved', event => {
+        file.dataset.saved = event.detail[key];
+        file.value = '';
+        updateImage();
+      });
+      row.addEventListener('profile-removed', () => { if (objectUrl) URL.revokeObjectURL(objectUrl); });
+      label.append(file, preview);
+      fields.append(label);
+      updateImage();
     }
-    thumb.addEventListener('error', () => { thumb.hidden = true; });
-    photo.addEventListener('change', updatePhoto);
-    updatePhoto();
+    fields.append(element('small', 'Pilih JPG atau PNG. Total unggahan baru maksimal 40 MB setiap kali menyimpan.', 'profile-upload-help'));
     field(fields, 'Nama narahubung', 'contact', item.contact || '');
     field(fields, 'Nomor kontak', 'phone', item.phone || '', { limit: 60 });
     fields.append(button('Hapus profil', () => {
       const next = (row.nextElementSibling || row.previousElementSibling)?.querySelector('summary');
+      row.dispatchEvent(new Event('profile-removed'));
       row.remove();
       add.disabled = list.children.length >= 100;
       form.dispatchEvent(new Event('input'));
@@ -224,7 +250,7 @@ function profiles(form, data) {
   add.disabled = data.length >= 100;
   form.querySelector('.editor-heading').append(add);
   return () => [...list.children].map(row => Object.fromEntries(
-    [...row.querySelectorAll('[name]')].map(input => [input.name, input.value.trim()])
+    [...row.querySelectorAll('[name]')].map(input => [input.name, input.type === 'file' ? input.dataset.saved : input.value.trim()])
   ));
 }
 
@@ -260,15 +286,15 @@ function mapTotals(form, data) {
   };
 }
 
-async function request(section = '', payload, files) {
+async function request(section = '', payload, files = []) {
   let body = payload && JSON.stringify(payload);
-  if (files?.some(file => file)) {
-    if (files.reduce((sum, file) => sum + (file?.size || 0), 0) > maxMediaBytes) {
+  if (files.length) {
+    if (files.reduce((sum, [, file]) => sum + file.size, 0) > maxMediaBytes) {
       throw Error('Total berkas baru melebihi 40 MB. Simpan dalam beberapa tahap.');
     }
     const parts = new FormData();
     parts.append('payload', body);
-    files.forEach((file, i) => { if (file) parts.append('file-' + i, file); });
+    for (const [key, file] of files) parts.append(key, file);
     body = parts;
   }
   const response = await fetch('/api/admin' + (section ? '/' + section : ''), {
@@ -283,7 +309,7 @@ async function request(section = '', payload, files) {
   if (response.status === 409) throw Error('Bagian ini telah diubah dari jendela lain. Salin perubahanmu, lalu muat ulang untuk melihat versi terbaru.');
   if (response.status === 422) throw Error('Periksa angka, isian wajib, dan tautan sebelum menyimpan.');
   if (response.status === 413) throw Error('Ukuran unggahan melebihi batas penyimpanan.');
-  if (response.status === 415) throw Error('Format berkas belum didukung. Pilih foto JPG, PNG, atau video MP4.');
+  if (response.status === 415) throw Error(section === 'profil' ? 'Pilih gambar JPG atau PNG untuk profil.' : 'Format berkas belum didukung. Pilih foto JPG, PNG, atau video MP4.');
   if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) {
     throw Error('Dashboard belum bisa dihubungi. Muat ulang halaman atau hubungi pengelola situs.');
   }
@@ -341,10 +367,15 @@ function setup() {
         workspace.querySelector('nav').inert = true;
         document.querySelector('#logout').disabled = true;
         feedback.textContent = 'Menyimpan…';
-        const cards = id === 'informasi' ? [...form.querySelectorAll('.card-editor')] : [];
-        const files = cards.map(card => card.querySelector('input[type=file]').files[0]);
+        const cards = [...form.querySelectorAll('.card-editor')];
+        const files = [];
+        cards.forEach((card, i) => {
+          for (const input of card.querySelectorAll('input[type=file]')) {
+            if (input.files.length) files.push([(input.name || 'file') + '-' + i, input.files[0]]);
+          }
+        });
         state[id] = await request(id, { revision: state[id].revision, data }, files);
-        cards.forEach((card, i) => card.dispatchEvent(new CustomEvent('media-saved', {detail:state[id].data[i].media})));
+        cards.forEach((card, i) => card.dispatchEvent(new CustomEvent('media-saved', {detail:state[id].data[i]})));
         feedback.textContent = 'Perubahan tersimpan di situs';
         save.disabled = true;
         actions.dataset.state = 'saved';

@@ -103,7 +103,7 @@ const server = http.createServer(async (req, res) => {
       return res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' })
         .end(req.method === 'HEAD' ? undefined : JSON.stringify(data));
     }
-    if (path.startsWith('/video/') || path.startsWith('/gambar/') || path.startsWith('/media-informasi/') || path === geoPath) {
+    if (path.startsWith('/video/') || path.startsWith('/gambar/') || path.startsWith('/media-informasi/') || path.startsWith('/media-profil/') || path === geoPath) {
       const size = await store.size(path);
       if (size === undefined) return res.writeHead(404).end();
       const range = req.headers.range;

@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { validContent } from './konten.mjs';
 import { allowedRequest } from './hosting.mjs';
 import { validNewPassword } from './dist/js/aturan-sandi.js';
-import { maxMediaBytes, mediaTypes } from './dist/js/foto-berita.js';
+import { maxMediaBytes, mediaTypes, uploadedProfileImage } from './dist/js/foto-berita.js';
 import { workbookPendaftar } from './ekspor-pendaftar.mjs';
 
 function mediaExtension(bytes) {
@@ -131,7 +131,7 @@ export function createContentStore(store, regions, origin) {
     if (!['informasi', 'profil', 'peta'].includes(section)) return send(404, {});
     if (req.method !== 'PUT') return send(405, {});
     const type = req.headers['content-type'] || '';
-    const multipart = section === 'informasi' && type.split(';')[0] === 'multipart/form-data';
+    const multipart = section !== 'peta' && type.split(';')[0] === 'multipart/form-data';
     if (!multipart && type.split(';')[0] !== 'application/json') return send(415, {});
     const limit = 512_000 + (multipart ? maxMediaBytes : 0);
     if (Number(req.headers['content-length']) > limit) return send(413, {});
@@ -151,24 +151,31 @@ export function createContentStore(store, regions, origin) {
       if (typeof json !== 'string' || Buffer.byteLength(json) > 512_000) return send(400, {});
       payload = JSON.parse(json);
     } catch { return send(400, {}); }
-    if (!Number.isSafeInteger(payload?.revision) || !validContent(section, payload?.data, regions)) return send(422, {});
+    if (!Number.isSafeInteger(payload?.revision)) return send(422, {});
+    const profile = section === 'profil';
+    if (multipart && (!Array.isArray(payload.data) || payload.data.length > (profile ? 100 : 30))) return send(422, {});
     const uploads = new Map();
     let total = 0;
     for (const [key, file] of parts || []) {
       if (key === 'payload') continue;
-      const match = /^file-(0|[1-9]\d?)$/.exec(key);
-      if (!match || !payload.data[match[1]] || !(file instanceof File) || parts.getAll(key).length !== 1) return send(422, {});
+      const match = (profile ? /^(logo|photo)-(0|[1-9]\d?)$/ : /^(file)-(0|[1-9]\d?)$/).exec(key);
+      const item = match && payload.data[match[2]];
+      if (!item || typeof item !== 'object' || Array.isArray(item) || !(file instanceof File) || parts.getAll(key).length !== 1) return send(422, {});
       total += file.size;
       if (total > maxMediaBytes) return send(413, {});
       const bytes = Buffer.from(await file.arrayBuffer());
       const ext = mediaExtension(bytes);
-      if (!ext || mediaTypes[ext] !== file.type) return send(415, {});
-      const path = '/media-informasi/' + createHash('sha256').update(bytes).digest('hex') + '.' + ext;
+      if (!ext || mediaTypes[ext] !== file.type || (profile && ext === 'mp4')) return send(415, {});
+      const path = '/media-' + section + '/' + createHash('sha256').update(bytes).digest('hex') + '.' + ext;
       uploads.set(path, bytes);
-      payload.data[match[1]].media = path;
+      item[profile ? match[1] : 'media'] = path;
     }
-    if (section === 'informasi') {
-      for (const path of new Set(payload.data.map(card => card.media).filter(Boolean))) {
+    if (!validContent(section, payload.data, regions)) return send(422, {});
+    if (section !== 'peta') {
+      const paths = profile
+        ? payload.data.flatMap(p => [p.photo, p.logo]).filter(path => uploadedProfileImage.test(path))
+        : payload.data.map(card => card.media).filter(Boolean);
+      for (const path of new Set(paths)) {
         if (!uploads.has(path) && await store.size(path) === undefined) return send(422, {});
       }
     }

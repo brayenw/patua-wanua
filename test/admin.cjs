@@ -128,6 +128,38 @@ async function upload(file, type, revision, auth = true) {
   return fetch(api+'/informasi',{method:'PUT',headers:auth ? {Cookie:cookie} : {},body:form});
 }
 const jpg = Buffer.from(await (await fetch(url+'gambar/berita-peserta.jpg')).arrayBuffer());
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=', 'base64');
+async function uploadProfile(data, revision, files) {
+  const form = new FormData();
+  form.set('payload', JSON.stringify({data, revision}));
+  for (const [key, file] of files) form.set(key, file, key);
+  return fetch(api+'/profil', {method:'PUT', headers:{Cookie:cookie}, body:form});
+}
+const profileData = [...profiles, {...profiles[1], name:'Profil unggahan', logo:'', photo:''}];
+const profileFiles = [
+  ['logo-4', new Blob([png], {type:'image/png'})],
+  ['photo-4', new Blob([jpg], {type:'image/jpeg'})]
+];
+assert.equal((await uploadProfile(profileData, 1, profileFiles.slice(0,1))).status,422);
+assert.equal((await uploadProfile(profileData, 0, profileFiles)).status,409);
+const profileUpload = await uploadProfile(profileData, 1, profileFiles);
+assert.equal(profileUpload.status,200);
+const uploadedProfiles = (await profileUpload.json()).data;
+const newProfile = uploadedProfiles[4];
+assert.match(newProfile.logo,/^\/media-profil\/[a-f0-9]{64}\.png$/);
+assert.match(newProfile.photo,/^\/media-profil\/[a-f0-9]{64}\.jpg$/);
+assert.deepEqual(uploadedProfiles.slice(0,4), profiles);
+const publicProfiles = await (await fetch(url)).text();
+for (const [path, bytes] of [[newProfile.logo, png], [newProfile.photo, jpg]]) {
+  assert(publicProfiles.includes('src="'+path+'"'));
+  assert.deepEqual(Buffer.from(await (await fetch(new URL(path,url))).arrayBuffer()),bytes);
+}
+const changedLogo = await uploadProfile(uploadedProfiles, 2, [['logo-4', profileFiles[1][1]]]);
+assert.equal(changedLogo.status,200);
+const changedProfile = (await changedLogo.json()).data[4];
+assert.equal(changedProfile.photo,newProfile.photo);
+assert.notEqual(changedProfile.logo,newProfile.logo);
+assert.equal((await put('profil',[changedProfile],3)).status,200);
 assert.equal((await upload(jpg,'image/jpeg',1,false)).status,401);
 assert.equal((await upload(jpg,'video/mp4',1)).status,415);
 assert.equal((await upload(jpg,'image/jpeg',0)).status,409);
@@ -138,6 +170,8 @@ assert.match(imagePath,/^\/media-informasi\/[a-f0-9]{64}\.jpg$/);
 assert.deepEqual(Buffer.from(await (await fetch(new URL(imagePath,url))).arrayBuffer()),jpg);
 assert((await (await fetch(url)).text()).includes('src="'+imagePath+'"'));
 const clip = Buffer.from(await (await fetch(url+'video/rekap-2026.mp4',{headers:{Range:'bytes=0-4095'}})).arrayBuffer());
+assert.equal((await uploadProfile([changedProfile], 4, [['logo-0', new Blob([clip], {type:'video/mp4'})]])).status,415);
+console.log('OK: unggah dua gambar profil, ganti logo saja, pertahankan gambar lama dan tampilkan hasil di situs.');
 cards[0].category='kegiatan-patua-wanua';
 const movie = await upload(clip,'video/mp4',2);
 assert.equal(movie.status,200);

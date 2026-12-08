@@ -25,3 +25,4 @@ export function photoPath(photo) {
 export const maxMediaBytes = 40 * 1024 * 1024;
 export const mediaTypes = { jpg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4' };
 export const uploadedMediaPath = /^\/media-informasi\/[a-f0-9]{64}\.(jpg|png|mp4)$/;
+export const uploadedProfileImage = /^\/media-profil\/[a-f0-9]{64}\.(jpg|png)$/;
