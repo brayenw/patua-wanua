@@ -1,4 +1,4 @@
-import { cardPhoto, photoPath, photos, maxMediaBytes, mediaTypes } from './foto-berita.js';
+import { cardPhoto, photoPath, maxMediaBytes, mediaTypes, newsCategories, newsCategory } from './foto-berita.js';
 import { loadRegistrations } from './pendaftar.js';
 
 const workspace = document.querySelector('#workspace');
@@ -54,14 +54,14 @@ function information(form, data) {
   const list = element('div', undefined, 'group');
   form.append(list);
   const add = button('+ Tambah kartu', () => {
-    const input = addCard({ title: '', description: '', link: '', url: '' });
+    const input = addCard({ title: '', description: '', link: '', url: '', photo: 'lapangan' });
     input.closest('details').open = true;
     input.focus();
     form.dispatchEvent(new Event('input'));
   });
   function updateButtons() {
     for (const card of list.children) {
-      card.querySelector('button').disabled = list.children.length <= 1;
+      card.querySelector('.remove-card').disabled = list.children.length <= 1;
     }
     add.disabled = list.children.length >= 30;
   }
@@ -71,29 +71,37 @@ function information(form, data) {
     title.addEventListener('input', () => { heading.textContent = title.value.trim() || 'Kartu baru'; });
     const photoLabel = element('label', 'Media kartu');
     const select = element('select');
-    select.name = 'photo';
-    for (const photo of photos) select.add(new Option(photo.title, photo.id));
-    select.add(new Option('Foto atau video unggahan', 'upload'));
+    select.name = 'category';
+    for (const category of newsCategories) select.add(new Option(category.title, category.id));
+    select.value = newsCategory(item.category).id;
+    select.dataset.category = select.value;
+    select.addEventListener('change', () => { select.dataset.category = select.value; });
+    const photo = cardPhoto(item.photo, list.children.length - 1);
+    card.dataset.photo = photo.id;
     card.dataset.media = item.media || '';
-    select.value = item.media ? 'upload' : cardPhoto(item.photo, list.children.length - 1).id;
     const uploadLabel = element('label', 'Unggah foto atau video');
     const file = element('input');
     file.type = 'file';
     file.accept = Object.values(mediaTypes).join(',');
     uploadLabel.append(file, element('small', 'JPG, PNG, atau MP4. Total berkas baru maksimal 40 MB per penyimpanan.'));
     const preview = element('div');
+    const resetMedia = button('Gunakan foto bawaan', () => {
+      file.value = '';
+      card.dataset.media = '';
+      updatePreview();
+      form.dispatchEvent(new Event('input'));
+    });
     let objectUrl;
     function updatePreview() {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       objectUrl = null;
-      const custom = select.value === 'upload';
       const chosen = file.files[0];
-      file.required = custom && !card.dataset.media;
+      resetMedia.hidden = !chosen && !card.dataset.media;
       file.setCustomValidity(chosen && (!Object.values(mediaTypes).includes(chosen.type) || chosen.size > maxMediaBytes)
         ? 'Pilih berkas JPG, PNG, atau MP4 hingga 40 MB.' : '');
       if (chosen && file.validity.valid) objectUrl = URL.createObjectURL(chosen);
-      const photo = cardPhoto(select.value, 0);
-      const src = custom ? objectUrl || card.dataset.media : photoPath(photo);
+      const custom = objectUrl || card.dataset.media;
+      const src = custom || photoPath(photo);
       const video = custom && (objectUrl ? chosen.type === 'video/mp4' : src.endsWith('.mp4'));
       preview.replaceChildren();
       thumb.hidden = !src || video;
@@ -112,31 +120,29 @@ function information(form, data) {
       preview.append(media);
     }
     updatePreview();
-    select.addEventListener('change', () => { file.value = ''; updatePreview(); });
-    file.addEventListener('change', () => {
-      if (file.files.length) select.value = 'upload';
-      updatePreview();
-    });
+    file.addEventListener('change', updatePreview);
     card.addEventListener('media-saved', event => {
       card.dataset.media = event.detail || '';
       file.value = '';
       updatePreview();
     });
     photoLabel.append(select);
-    fields.append(photoLabel, uploadLabel, preview);
+    fields.append(photoLabel, uploadLabel, preview, resetMedia);
     const description = field(fields, 'Isi informasi', 'description', item.description, { multiline: true, limit: 1000 });
     detail.textContent = description.value;
     description.addEventListener('input', () => { detail.textContent = description.value; });
     field(fields, 'Teks tautan (opsional)', 'link', item.link, { optional: true });
     field(fields, 'Alamat tautan (https://… atau #bagian)', 'url', item.url, { optional: true, limit: 2048 });
-    fields.append(button('Hapus kartu', () => {
+    const removeCard = button('Hapus kartu', () => {
       const nextFocus = (card.nextElementSibling || card.previousElementSibling)?.querySelector('summary');
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       card.remove();
       updateButtons();
       form.dispatchEvent(new Event('input'));
       (nextFocus || add).focus();
-    }));
+    });
+    removeCard.className = 'remove-card';
+    fields.append(removeCard);
     updateButtons();
     return title;
   }
@@ -144,10 +150,8 @@ function information(form, data) {
   form.querySelector('.editor-heading').append(add);
   return () => [...list.children].map(card => {
     const item = Object.fromEntries([...card.querySelectorAll('[name]')].map(input => [input.name, input.value.trim()]));
-    if (item.photo === 'upload') {
-      delete item.photo;
-      if (card.dataset.media) item.media = card.dataset.media;
-    }
+    item.photo = card.dataset.photo;
+    if (card.dataset.media) item.media = card.dataset.media;
     if (Boolean(item.link) !== Boolean(item.url) || (item.url && !/^(https?:\/\/|#[\w-]+$)/i.test(item.url))) {
       card.open = true;
       card.querySelector(item.url && !item.link ? '[name=link]' : '[name=url]').focus();

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { cardPhoto, photoPath, photos, uploadedMediaPath } from './dist/js/foto-berita.js';
+import { cardPhoto, photoPath, photos, uploadedMediaPath, newsCategory } from './dist/js/foto-berita.js';
 
 export const defaults = JSON.parse(readFileSync(new URL('./src/konten-awal.json', import.meta.url), 'utf8'));
 const escape = value => String(value).replace(/[&<>"']/g, c => ({
@@ -14,7 +14,7 @@ export function renderContent(html, { informasi, profil }) {
       const media = upload.endsWith('.mp4')
         ? `<video class="info-photo" src="${upload}" aria-label="${escape(card.title)}" controls playsinline preload="metadata"></video>`
         : `<img class="info-photo" src="${upload || photoPath(photo)}" alt="${escape(upload ? card.title : photo.alt)}" width="720" height="406" loading="lazy" decoding="async">`;
-      return `<li>${media}<h3>${escape(card.title)}</h3><p>${escape(card.description)}</p>${card.url ? `<a href="${escape(card.url)}">${escape(card.link)}</a>` : ''}</li>`;
+      return `<li data-category="${newsCategory(card.category).id}">${media}<h3>${escape(card.title)}</h3><p>${escape(card.description)}</p>${card.url ? `<a href="${escape(card.url)}">${escape(card.link)}</a>` : ''}</li>`;
     }).join('\n'),
     profil: profil.map(p => {
       const farmer = p.program === 'PATUA';
@@ -46,6 +46,7 @@ function validLink(url) {
 export function validContent(section, data, regions) {
   if (section === 'informasi') return Array.isArray(data) && data.length >= 1 && data.length <= 30 &&
     data.every(c => object(c) && string(c.title, 120) && string(c.description, 1000) &&
+      (c.category === undefined || newsCategory(c.category).id === c.category) &&
       (c.photo === undefined || photos.some(photo => photo.id === c.photo)) &&
       (c.media === undefined || typeof c.media === 'string' && uploadedMediaPath.test(c.media)) &&
       string(c.url, 2048, true) && validLink(c.url) && string(c.link, 120, !c.url) && Boolean(c.url) === Boolean(c.link.trim()));

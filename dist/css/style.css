@@ -82,9 +82,9 @@ dd { margin-top: .2rem; color: var(--muted); }
 .info-controls button:enabled:hover { background: var(--green); color: white; }
 .info-controls button:disabled { opacity: .35; cursor: default; }
 .info-track { display: grid; grid-auto-flow: column; grid-auto-columns: min(84%, 29rem); gap: 1rem; margin: 0; padding: 0 0 .75rem; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; }
-.info-track li { --accent: #396865; display: flex; flex-direction: column; gap: .85rem; min-width: 0; padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid #aacbc5; border-top: .3rem solid var(--accent); border-radius: .8rem; background: linear-gradient(115deg, #c8e5b6, #b9e3f6); overflow-wrap: anywhere; scroll-snap-align: start; }
-.info-track li:has(> .info-photo[src$="/berita-lapangan.jpg"]) { --accent: #44724d; background: #c8e5b6; border-inline-color: #abc99a; }
-.info-track li:has(> .info-photo[src$="/berita-peserta.jpg"]) { --accent: #34677b; background: #b9e3f6; border-inline-color: #9bc8dc; }
+.info-track li { --accent: #44724d; display: flex; flex-direction: column; gap: .85rem; min-width: 0; padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid #abc99a; border-top: .3rem solid var(--accent); border-radius: .8rem; background: #c8e5b6; overflow-wrap: anywhere; scroll-snap-align: start; }
+.info-track li[data-category="wanua"] { --accent: #34677b; background: #b9e3f6; border-inline-color: #9bc8dc; border-bottom-color: #9bc8dc; }
+.info-track li[data-category="kegiatan-patua-wanua"] { --accent: #396865; background: linear-gradient(115deg, #c8e5b6, #b9e3f6); border-inline-color: #aacbc5; border-bottom-color: #aacbc5; }
 .info-track h3 { font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.15; }
 .info-track p { color: var(--muted); }
 .info-photo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .45rem; }

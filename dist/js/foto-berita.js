@@ -1,3 +1,13 @@
+export const newsCategories = [
+  { id: 'patua', title: 'Berita Patua' },
+  { id: 'wanua', title: 'Berita Wanua' },
+  { id: 'kegiatan-patua-wanua', title: 'Berita Patua Wanua' }
+];
+
+export function newsCategory(id) {
+  return newsCategories.find(category => category.id === id) ?? newsCategories[0];
+}
+
 export const photos = [
   { id: 'lokakarya', title: 'Lokakarya usaha', alt: 'Peserta berdiskusi mengelilingi meja saat lokakarya usaha.' },
   { id: 'lapangan', title: 'Praktik lapangan PATUA', alt: 'Peserta PATUA berlatih membuat pupuk di lapangan.' },

@@ -93,6 +93,7 @@ assert.equal((await video.arrayBuffer()).byteLength,32);
 const put=(id,data,version=0)=>fetch(api+'/'+id,{method:'PUT',headers:sessionHeaders,body:JSON.stringify({revision:version,data})});
 const cards=state.informasi.data.slice(0,1);
 const initialHtml = await (await fetch(url)).text();
+assert(initialHtml.includes('<li data-category="patua">'));
 for (const photo of ['lokakarya', 'lapangan', 'peserta']) {
   const path = 'gambar/berita-' + photo + '.jpg';
   assert(initialHtml.includes('src="' + path + '"'));
@@ -100,9 +101,11 @@ for (const photo of ['lokakarya', 'lapangan', 'peserta']) {
 }
 cards[0].title='Kartu <uji>';
 cards[0].photo='peserta';
+cards[0].category='wanua';
 assert.equal((await put('informasi',cards)).status,200);
 assert.equal((await put('informasi',cards)).status,409);
 assert.equal((await put('informasi',[{...cards[0],url:'javascript:1'}],1)).status,422);
+assert.equal((await put('informasi',[{...cards[0],category:'lain'}],1)).status,422);
 const profiles = state.profil.data;
 assert.equal(profiles.length, 4);
 for (const profile of profiles) {
@@ -116,7 +119,7 @@ assert.equal((await put('profil',profiles)).status,200);
 assert.equal((await put('profil',[{...profiles[1], description:''}],1)).status,422);
 assert.equal((await put('profil',[{...profiles[0], logo:'javascript:0'}],1)).status,422);
 const html=await (await fetch(url)).text();
-assert.match(html, /<li><img class="info-photo" src="gambar\/berita-peserta\.jpg"[^>]+><h3>Kartu &lt;uji&gt;<\/h3>/);
+assert.match(html, /<li data-category="wanua"><img class="info-photo" src="gambar\/berita-peserta\.jpg"[^>]+><h3>Kartu &lt;uji&gt;<\/h3>/);
 assert(html.includes('Poktan &lt;uji&gt;') && html.includes(profiles[1].description));
 async function upload(file, type, revision, auth = true) {
   const form = new FormData();
@@ -135,12 +138,14 @@ assert.match(imagePath,/^\/media-informasi\/[a-f0-9]{64}\.jpg$/);
 assert.deepEqual(Buffer.from(await (await fetch(new URL(imagePath,url))).arrayBuffer()),jpg);
 assert((await (await fetch(url)).text()).includes('src="'+imagePath+'"'));
 const clip = Buffer.from(await (await fetch(url+'video/rekap-2026.mp4',{headers:{Range:'bytes=0-4095'}})).arrayBuffer());
+cards[0].category='kegiatan-patua-wanua';
 const movie = await upload(clip,'video/mp4',2);
 assert.equal(movie.status,200);
 const moviePath = (await movie.json()).data[0].media;
 const refreshed = await (await fetch(api,{headers:sessionHeaders})).json();
 assert.equal(refreshed.informasi.data[0].media,moviePath);
-assert((await (await fetch(url)).text()).includes('<video class="info-photo" src="'+moviePath+'"'));
+assert.equal(refreshed.informasi.data[0].category,'kegiatan-patua-wanua');
+assert((await (await fetch(url)).text()).includes('<li data-category="kegiatan-patua-wanua"><video class="info-photo" src="'+moviePath+'"'));
 const ranged = await fetch(new URL(moviePath,url),{headers:{Range:'bytes=8-31'}});
 assert.equal(ranged.status,206);
 assert.equal(ranged.headers.get('content-type'),'video/mp4');
