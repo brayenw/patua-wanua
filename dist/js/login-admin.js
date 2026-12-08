@@ -13,11 +13,15 @@ try {
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (submit.disabled) return;
   submit.disabled = true;
   message.textContent = 'Memeriksa akun…';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch('/api/admin/session', {
       method: 'POST',
+      signal: controller.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: username.value.trim(), password: password.value })
     });
@@ -34,7 +38,14 @@ form.addEventListener('submit', async event => {
     if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) throw Error();
     try { localStorage.setItem('patua-username', username.value.trim()); } catch {}
     form.reset();
+    message.textContent = 'Akun terverifikasi. Membuka dashboard…';
     location.replace('admin.html');
-  } catch { message.textContent = 'Dashboard belum bisa dihubungi. Coba lagi sebentar atau hubungi pengelola situs.'; }
-  finally { submit.disabled = false; }
+  } catch {
+    message.textContent = controller.signal.aborted
+      ? 'Server belum merespons setelah 15 detik. Periksa koneksi Anda, lalu coba lagi.'
+      : 'Dashboard belum bisa dihubungi. Coba lagi sebentar atau hubungi pengelola situs.';
+  } finally {
+    clearTimeout(timeout);
+    submit.disabled = false;
+  }
 });
