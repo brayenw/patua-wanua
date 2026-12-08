@@ -180,7 +180,12 @@ function profiles(form, data) {
     const name = field(fields, 'Nama usaha atau poktan', 'name', item.name || '');
     name.addEventListener('input', () => { heading.textContent = name.value.trim() || 'Profil baru'; });
     const region = choice(fields, 'Wilayah', 'region', state.regions, item.region);
-    function updateDetail() { detail.textContent = program.value + ' · ' + region.value; }
+    if (item.region === '') {
+      region.add(new Option('Pilih wilayah baru', ''), 0);
+      region.value = '';
+    }
+    region.required = true;
+    function updateDetail() { detail.textContent = [program.value, region.value].filter(Boolean).join(' · '); }
     region.addEventListener('change', updateDetail);
     field(fields, 'Produk atau komoditas utama', 'product', item.product || '');
     const description = field(fields, 'Deskripsi produk WANUA', 'description', item.description || '', { multiline: true, limit: 600 });

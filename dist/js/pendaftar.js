@@ -16,7 +16,7 @@ function registrationRow(record) {
   const whatsapp = document.createElement('span');
   whatsapp.textContent = 'WhatsApp · ' + (record.whatsapp || 'Belum tercatat');
   const program = document.createElement('span');
-  program.textContent = record.program + ' · ' + record.wilayah;
+  program.textContent = [record.program, record.wilayah].filter(Boolean).join(' · ');
   const receipt = document.createElement('small');
   receipt.textContent = 'Nomor bukti ' + record.nomor + ' · ' + formatDate.format(new Date(record.waktu)) + ' WITA';
   item.append(name,email,whatsapp,program,receipt);

@@ -18,7 +18,17 @@ const derive = promisify(scrypt);
 export const passwordHash = (password, salt) => derive(password, salt, 64, { N: 131072, r: 8, p: 1, maxmem: 160 * 1024 * 1024 });
 
 export function createContentStore(store, regions, origin) {
-  const { read } = store;
+  async function read(section) {
+    const saved = await store.read(section);
+    if (section === 'peta') {
+      for (const counts of Object.values(saved.data)) {
+        for (const region of Object.keys(counts)) if (!regions.has(region)) delete counts[region];
+      }
+    } else if (section === 'profil') {
+      for (const profile of saved.data) if (!regions.has(profile.region)) profile.region = '';
+    }
+    return saved;
+  }
   let attempts = 0;
   let resetAt = 0;
   let checking = false;
@@ -119,7 +129,9 @@ export function createContentStore(store, regions, origin) {
     if (path === '/api/admin/pendaftaran') {
       if (req.method !== 'GET') return send(405, {});
       const after = new URL(req.url,'http://localhost').searchParams.get('setelah');
-      return send(200, await store.registrations(after));
+      const page = await store.registrations(after);
+      for (const record of page.pendaftar) if (!regions.has(record.wilayah)) record.wilayah = '';
+      return send(200, page);
     }
     if (path === '/api/admin' && req.method === 'GET') {
       const informasi = await read('informasi');

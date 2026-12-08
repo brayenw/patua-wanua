@@ -13,8 +13,11 @@ const publicDir = fileURLToPath(new URL('./dist', import.meta.url));
 const origin = hosted ? hostingOrigin() : null;
 const store = await openStore(!hosted && process.env.REGISTRATION_TEST === '1');
 const geoPath = '/data/sulawesi-utara.geojson';
-const geo = await store.bytes(geoPath,0,await store.size(geoPath));
-const regions = new Set(JSON.parse(geo).features.map(f => f.properties.label));
+const boundaries = JSON.parse(await store.bytes(geoPath,0,await store.size(geoPath)));
+// Existing databases can contain the older boundary file from the first installation.
+boundaries.features = boundaries.features.filter(f => f.properties.label !== 'Kabupaten Kepulauan Siau Tagulandang Biaro');
+const geo = Buffer.from(JSON.stringify(boundaries));
+const regions = new Set(boundaries.features.map(f => f.properties.label));
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.geojson': 'application/geo+json', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4' };
 const content = createContentStore(store, regions, origin);
 mime['.svg'] = 'image/svg+xml';
@@ -104,7 +107,7 @@ const server = http.createServer(async (req, res) => {
         .end(req.method === 'HEAD' ? undefined : JSON.stringify(data));
     }
     if (path.startsWith('/video/') || path.startsWith('/gambar/') || path.startsWith('/media-informasi/') || path.startsWith('/media-profil/') || path === geoPath) {
-      const size = await store.size(path);
+      const size = path === geoPath ? geo.length : await store.size(path);
       if (size === undefined) return res.writeHead(404).end();
       const range = req.headers.range;
       let start = 0;
@@ -121,6 +124,7 @@ const server = http.createServer(async (req, res) => {
       headers['Content-Length'] = end - start + 1;
       res.writeHead(range ? 206 : 200, headers);
       if (req.method === 'HEAD') return res.end();
+      if (path === geoPath) return res.end(geo.subarray(start, end + 1));
       async function* chunks() {
         for (let offset=start; offset<=end; offset+=512*1024) {
           yield await store.bytes(path,offset,Math.min(512*1024,end-offset+1));
