@@ -81,6 +81,9 @@ dd { margin-top: .2rem; color: var(--muted); }
 .info-controls button { width: 2.75rem; height: 2.75rem; border: 1px solid var(--green); border-radius: 50%; background: transparent; color: var(--green); font-size: 1.25rem; cursor: pointer; }
 .info-controls button:enabled:hover { background: var(--green); color: white; }
 .info-controls button:disabled { opacity: .35; cursor: default; }
+.info-controls .info-autoplay { margin-inline-start: .3rem; font-size: .8rem; letter-spacing: -.1em; }
+.info-controls .info-autoplay[hidden] { display: none; }
+.info-controls button:focus-visible { outline: 3px solid #b15b2d; outline-offset: 3px; }
 .info-track { display: grid; grid-auto-flow: column; grid-auto-columns: min(84%, 29rem); gap: 1rem; margin: 0; padding: 0 0 .75rem; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; }
 .info-track li { --accent: #44724d; display: flex; flex-direction: column; gap: .85rem; min-width: 0; padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid #abc99a; border-top: .3rem solid var(--accent); border-radius: .8rem; background: #c8e5b6; overflow-wrap: anywhere; scroll-snap-align: start; }
 .info-track li[data-category="wanua"] { --accent: #34677b; background: #b9e3f6; border-inline-color: #9bc8dc; border-bottom-color: #9bc8dc; }

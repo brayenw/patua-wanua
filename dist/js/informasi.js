@@ -29,8 +29,74 @@ function scrollInfo(direction) {
   infoTrack.scrollBy({ left: direction * step });
 }
 
-previousInfo.addEventListener('click', () => scrollInfo(-1));
-nextInfo.addEventListener('click', () => scrollInfo(1));
+// Auto-advance: one card every few seconds, back to the first card after the last one.
+const autoplayButton = infoControls.querySelector('.info-autoplay');
+const autoplayDelay = 5000;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let autoplayStopped = false;
+let pointerInside = false;
+let infoVisible = false;
+let lastInteraction = Date.now();
+
+function readerOpen() {
+  return Boolean(document.querySelector('.info-dialog')?.open);
+}
+
+// Keyboard users keep the cards still while they move through them.
+function keyboardFocusInside() {
+  try {
+    return infoTrack.matches(':focus-visible, :has(:focus-visible)');
+  } catch {
+    return infoTrack.matches(':focus-within');
+  }
+}
+
+function canAutoplay() {
+  return !autoplayStopped && !reducedMotion.matches && !infoControls.hidden && infoVisible && !document.hidden &&
+    !pointerInside && !keyboardFocusInside() && !readerOpen() &&
+    Date.now() - lastInteraction >= autoplayDelay;
+}
+
+function advanceInfo() {
+  if (!canAutoplay()) return;
+  const maxScroll = infoTrack.scrollWidth - infoTrack.clientWidth;
+  if (infoTrack.scrollLeft >= maxScroll - 1) infoTrack.scrollTo({ left: 0 });
+  else scrollInfo(1);
+  lastInteraction = Date.now();
+}
+
+function updateAutoplayButton() {
+  autoplayButton.hidden = reducedMotion.matches;
+  autoplayButton.textContent = autoplayStopped ? '▶' : '❚❚';
+  autoplayButton.setAttribute('aria-label', autoplayStopped ? 'Lanjutkan geser otomatis' : 'Jeda geser otomatis');
+}
+
+// Any visitor interaction restarts the countdown, so the cards never move while being used.
+const noteInteraction = () => { lastInteraction = Date.now(); };
+for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown']) {
+  infoTrack.addEventListener(type, noteInteraction, { passive: true });
+}
+infoTrack.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') pointerInside = true; });
+infoTrack.addEventListener('pointerleave', () => { pointerInside = false; noteInteraction(); });
+autoplayButton.addEventListener('click', () => {
+  autoplayStopped = !autoplayStopped;
+  noteInteraction();
+  updateAutoplayButton();
+});
+reducedMotion.addEventListener('change', updateAutoplayButton);
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => {
+    infoVisible = entry.isIntersecting;
+    if (infoVisible) noteInteraction();
+  }, { threshold: 0.4 }).observe(infoTrack);
+} else {
+  infoVisible = true;
+}
+updateAutoplayButton();
+setInterval(advanceInfo, 500);
+
+previousInfo.addEventListener('click', () => { noteInteraction(); scrollInfo(-1); });
+nextInfo.addEventListener('click', () => { noteInteraction(); scrollInfo(1); });
 infoTrack.addEventListener('keydown', event => {
   if (event.target !== infoTrack || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   event.preventDefault();
