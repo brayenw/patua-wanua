@@ -23,9 +23,13 @@ export function createParticipantCards(programs, entries) {
   return { update };
 }
 
-export function showUnavailableParticipantCards() {
-  for (const value of document.querySelectorAll('.participant-cards dd')) {
-    value.setAttribute('data-message', '');
-    value.textContent = 'Data tidak tersedia';
+export function showProvinceTotals(programs) {
+  for (const name of programNames) {
+    const value = document.querySelector('#total-' + name.toLowerCase());
+    const program = programs.find(item => item.name === name);
+    value.toggleAttribute('data-message', !program);
+    value.textContent = program
+      ? number.format(Object.values(program.counts).reduce((sum, count) => sum + count, 0))
+      : 'Data tidak tersedia';
   }
 }

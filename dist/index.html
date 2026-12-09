@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Kenali PATUA dan WANUA, program pendampingan petani dan wirausaha dari Bank Indonesia Sulawesi Utara.">
   <title>PATUA dan WANUA | Sulawesi Utara</title>
+  <link rel="preload" as="image" href="gambar/rekap-2026.jpg" fetchpriority="high">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="vendor/lenis/lenis.css">
   <link rel="stylesheet" href="css/style.css">
@@ -18,7 +19,6 @@
   <link rel="stylesheet" href="css/transisi-gulir.css">
   <link rel="stylesheet" href="css/transisi-halaman.css">
   <script defer src="js/loading-images.js"></script>
-  <script defer src="vendor/leaflet/leaflet.js"></script>
   <script type="module" src="js/peta/peta.js"></script>
   <script defer src="js/daftar.js"></script>
   <script defer src="js/menu.js"></script>
@@ -219,7 +219,6 @@
           </dl>
         </div>
       </div>
-      <p class="map-source" id="sumber-peserta" hidden>Jumlah kumulatif berdasarkan daftar yang diterima. Total WANUA mencakup entri berlabel “Existing WUBI”. Tanda — berarti wilayah belum tercantum dalam daftar program tersebut.</p>
       <p class="map-source">Peta batas administrasi 2020, disederhanakan untuk tampilan. Sumber <a href="https://www.geoboundaries.org/api/current/gbOpen/IDN/ADM2/">geoBoundaries</a> (BPS, WFP, OCHA ROAP), <a href="https://creativecommons.org/licenses/by/3.0/igo/">CC BY 3.0 IGO</a>.</p>
       <noscript><p>Aktifkan JavaScript untuk menggunakan peta interaktif.</p></noscript>
     </section>
@@ -233,9 +232,9 @@
           <button type="button" aria-label="Gulir informasi ke kanan" aria-controls="kartu-informasi">→</button>
         </div>
       </div>
-      <ul id="kartu-informasi" class="info-track" aria-labelledby="judul-informasi" tabindex="0"><!-- content:informasi --><li><img class="info-photo" src="gambar/berita-lokakarya.jpg" alt="Peserta berdiskusi mengelilingi meja saat lokakarya usaha." width="720" height="406" loading="lazy" decoding="async"><h3>Laporan Bank Indonesia</h3><p>Baca laporan Bank Indonesia Sulawesi Utara untuk melihat kegiatan dan perkembangan PATUA dan WANUA.</p><a href="https://www.bi.go.id/id/publikasi/laporan/lpp/Pages/Laporan-Perekonomian-Provinsi-Sulawesi-Utara-Agustus-2026.aspx">Baca laporan Agustus 2026</a></li>
-<li><img class="info-photo" src="gambar/berita-lapangan.jpg" alt="Peserta PATUA berlatih membuat pupuk di lapangan." width="720" height="406" loading="lazy" decoding="async"><h3>Sebaran peserta</h3><p>Lihat jumlah peserta PATUA dan WANUA menurut kabupaten dan kota di Sulawesi Utara.</p><a href="#peta">Jelajahi peta peserta</a></li>
-<li><img class="info-photo" src="gambar/berita-peserta.jpg" alt="Foto bersama peserta pelatihan WANUA." width="720" height="406" loading="lazy" decoding="async"><h3>Pendaftaran 2027</h3><p>Daftar untuk program petani PATUA atau program wirausaha WANUA di Sulawesi Utara.</p><a href="#daftar">Buka formulir pendaftaran</a></li><!-- end:informasi --></ul>
+      <ul id="kartu-informasi" class="info-track" aria-labelledby="judul-informasi" tabindex="0"><!-- content:informasi --><li data-category="patua"><img class="info-photo" src="gambar/berita-lokakarya.jpg" alt="Peserta berdiskusi mengelilingi meja saat lokakarya usaha." width="720" height="406" loading="lazy" decoding="async"><h3>Laporan Bank Indonesia</h3><p>Baca laporan Bank Indonesia Sulawesi Utara untuk melihat kegiatan dan perkembangan PATUA dan WANUA.</p><a href="https://www.bi.go.id/id/publikasi/laporan/lpp/Pages/Laporan-Perekonomian-Provinsi-Sulawesi-Utara-Agustus-2026.aspx">Baca laporan Agustus 2026</a></li>
+<li data-category="patua"><img class="info-photo" src="gambar/berita-lapangan.jpg" alt="Peserta PATUA berlatih membuat pupuk di lapangan." width="720" height="406" loading="lazy" decoding="async"><h3>Sebaran peserta</h3><p>Lihat jumlah peserta PATUA dan WANUA menurut kabupaten dan kota di Sulawesi Utara.</p><a href="#peta">Jelajahi peta peserta</a></li>
+<li data-category="patua"><img class="info-photo" src="gambar/berita-peserta.jpg" alt="Foto bersama peserta pelatihan WANUA." width="720" height="406" loading="lazy" decoding="async"><h3>Pendaftaran 2027</h3><p>Daftar untuk program petani PATUA atau program wirausaha WANUA di Sulawesi Utara.</p><a href="#daftar">Buka formulir pendaftaran</a></li><!-- end:informasi --></ul>
     </section>
     <section id="daftar" class="wrap section" aria-labelledby="judul-daftar">
       <div class="section-heading">
@@ -276,7 +275,6 @@
   </main>
   <footer class="footer">
     <div class="footer-content">
-      <!-- Ganti href dengan URL profil resmi dan teks social-name dengan nama akun. -->
       <nav class="social-rail" aria-label="Media sosial program">
         <a class="social-link social-facebook" href="https://www.facebook.com/share/1Dkgdeoa6o/">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 22v-9h3l.5-3.5H14V7.3c0-1 .3-1.7 1.8-1.7H18V2.5c-.6-.1-1.6-.2-2.8-.2-2.9 0-4.9 1.8-4.9 5v2.2H7V13h3.3v9Z"/></svg>
@@ -313,10 +311,10 @@
         </ul>
       </nav>
       <div>
-        <h2>Kantor Perwakilan </h2>
-        <!-- Ganti alamat, telepon, dan email contoh di bawah ini. -->
+        <h2>Kantor Perwakilan Bank Indonesia Sulawesi Utara</h2>
+        <!-- Ganti telepon dan email contoh di bawah ini. -->
         <address>
-          <p>95517 Jl. 17 Agustus Mo.56,Tj. Batu, Kec. Wanea<br>Kota Manado, Sulawesi Utara</p>
+          <p>Jl. 17 Agustus No. 56, Tanjung Batu, Kec. Wanea<br>Kota Manado, Sulawesi Utara 95117</p>
           <p>Telepon <span>(0431) XXX XXXX</span><br>
             Email <span>program@example.org</span></p>
         </address>
@@ -325,7 +323,7 @@
     </div>
     <div class="footer-base">
       <div class="wrap footer-base-inner">
-        <small>©Copyrigt 2026. Kantor Perwakilan Bank Indonesia Sulawesi Utara </small>
+        <small>© 2026 Kantor Perwakilan Bank Indonesia Sulawesi Utara</small>
         <a href="admin.html">Admin</a>
       </div>
     </div>

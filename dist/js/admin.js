@@ -284,11 +284,46 @@ function mapTotals(form, data) {
     }
   }
   form.append(table);
-  return () => {
+  const read = () => {
     const result = { patua: {}, wanua: {} };
     readers.forEach(read => read(result));
     return result;
   };
+
+  // Running totals, compared with the last saved numbers.
+  const format = new Intl.NumberFormat('id-ID');
+  const sum = counts => Object.values(counts).reduce((total, n) => total + (Number.isFinite(n) ? n : 0), 0);
+  const footer = table.createTFoot().insertRow();
+  const totalLabel = element('th', 'Total Sulawesi Utara');
+  totalLabel.scope = 'row';
+  footer.append(totalLabel);
+  const totals = ['patua', 'wanua'].map(program => {
+    const cell = footer.insertCell();
+    const value = element('strong', undefined, 'map-total');
+    const change = element('small', '', 'map-total-change');
+    cell.append(value, change);
+    return { program, value, change };
+  });
+  footer.setAttribute('aria-live', 'polite');
+  let saved = { patua: sum(data.patua), wanua: sum(data.wanua) };
+  function updateTotals() {
+    const current = read();
+    for (const { program, value, change } of totals) {
+      const total = sum(current[program]);
+      const difference = total - saved[program];
+      value.textContent = format.format(total);
+      change.textContent = difference ? (difference > 0 ? '+' : '−') + format.format(Math.abs(difference)) + ' dari tersimpan' : '';
+      change.dataset.direction = difference > 0 ? 'up' : 'down';
+    }
+  }
+  form.addEventListener('input', updateTotals);
+  form.addEventListener('saved', () => {
+    const current = read();
+    saved = { patua: sum(current.patua), wanua: sum(current.wanua) };
+    updateTotals();
+  });
+  updateTotals();
+  return read;
 }
 
 async function request(section = '', payload, files = []) {
@@ -381,6 +416,7 @@ function setup() {
         });
         state[id] = await request(id, { revision: state[id].revision, data }, files);
         cards.forEach((card, i) => card.dispatchEvent(new CustomEvent('media-saved', {detail:state[id].data[i]})));
+        form.dispatchEvent(new Event('saved'));
         feedback.textContent = 'Perubahan tersimpan di situs';
         save.disabled = true;
         actions.dataset.state = 'saved';

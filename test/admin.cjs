@@ -70,7 +70,11 @@ for (const origin of ['http://127.0.0.1:5500','http://localhost:5500']) {
   assert.equal(sent.status,200);
   assert.equal(sent.headers.get('access-control-allow-origin'),origin);
   assert.match((await sent.json()).nomor,/^PATUA-2027-/);
+  const counts = await fetch(url+'data/patua.json',{headers:{Origin:origin}});
+  assert.equal(counts.headers.get('access-control-allow-origin'),origin);
+  assert.deepEqual(await counts.json(),state.peta.data.patua);
 }
+assert.equal((await fetch(url+'data/patua.json',{headers:{Origin:'http://contoh.example'}})).headers.get('access-control-allow-origin'),null);
 const receipt=await register();
 assert.match(receipt,/^PATUA-2027-/);
 assert.equal(await register(),receipt);

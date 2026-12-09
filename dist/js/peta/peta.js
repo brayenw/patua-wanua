@@ -1,6 +1,6 @@
 import { addRegionLabels } from './label-wilayah.js';
 import { addRegionSides } from './sisi-wilayah.js';
-import { createParticipantCards, showUnavailableParticipantCards } from '../komponen/kartu-peserta.js';
+import { createParticipantCards, showProvinceTotals } from '../komponen/kartu-peserta.js';
 
 const mapElement = document.querySelector('#peta-wilayah');
 const search = document.querySelector('#cari-wilayah');
@@ -14,22 +14,22 @@ const status = document.querySelector('#status-peta');
 const detail = document.querySelector('#rincian-peta');
 const byName = new Intl.Collator('id');
 const number = new Intl.NumberFormat('id-ID');
+const liveServer = ['http://127.0.0.1:5500', 'http://localhost:5500'].includes(location.origin);
 
-async function setupMap() {
-  const [response, ...programData] = await Promise.all([
+// Dashboard changes are saved in the database. Live Server only has the static
+// copy in dist/data, so it reads the saved counts from the local project server first.
+function participantSources(file) {
+  return liveServer ? ['http://127.0.0.1:52104/data/' + file, 'data/' + file] : ['data/' + file];
+}
+
+async function setupMap(participants) {
+  const [response, programs] = await Promise.all([
     fetch('data/sulawesi-utara.geojson'),
-    ...['PATUA', 'WANUA'].map(async name => {
-      try {
-        const response = await fetch('data/' + name.toLowerCase() + '.json');
-        return response.ok ? { name, counts: await response.json() } : null;
-      } catch {
-        return null;
-      }
-    })
+    participants,
+    import('../../vendor/leaflet/leaflet.js')
   ]);
   if (!response.ok) throw new Error('Batas wilayah tidak dapat dimuat');
   const boundaries = await response.json();
-  const programs = programData.filter(Boolean);
   const map = L.map(mapElement, {
     crs: L.extend({}, L.CRS.EPSG3857, {
       transformation: new L.Transformation(0.5 / (Math.PI * 6378137), 0.5,
@@ -190,18 +190,52 @@ async function setupMap() {
     column.textContent = name;
     programColumns.append(column);
   }
-  document.querySelector('#sumber-peserta').hidden = !programs.length;
   for (const control of [search, ...filters, reset]) control.disabled = false;
 }
 
-mapElement.classList.add('is-loading');
-mapElement.setAttribute('aria-busy', 'true');
-setupMap().catch(() => {
-  showUnavailableParticipantCards();
-  status.textContent = 'Peta tidak dapat dimuat';
-  detail.textContent = 'Muat ulang halaman untuk mencoba lagi.';
-  count.textContent = 'Daftar wilayah tidak tersedia.';
-}).finally(() => {
-  mapElement.classList.remove('is-loading');
-  mapElement.removeAttribute('aria-busy');
-});
+async function loadMap() {
+  mapElement.classList.add('is-loading');
+  mapElement.setAttribute('aria-busy', 'true');
+  const participants = Promise.all(['PATUA', 'WANUA'].map(async name => {
+    for (const source of participantSources(name.toLowerCase() + '.json')) {
+      try {
+        const response = await fetch(source, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+        if (response.ok) return { name, counts: await response.json() };
+      } catch {
+        // Try the next source.
+      }
+    }
+    return null;
+  })).then(results => results.filter(Boolean));
+  try {
+    await setupMap(participants);
+  } catch (error) {
+    console.warn('Peta Sulawesi Utara gagal dimuat:', error);
+    showProvinceTotals(await participants);
+    status.textContent = 'Peta tidak dapat dimuat';
+    const retry = document.createElement('a');
+    retry.href = location.href;
+    retry.textContent = 'Muat ulang untuk mencoba lagi';
+    retry.addEventListener('click', event => {
+      event.preventDefault();
+      location.reload();
+    });
+    retry.style.color = 'inherit';
+    detail.replaceChildren(retry);
+    count.textContent = 'Daftar wilayah tidak tersedia.';
+  } finally {
+    mapElement.classList.remove('is-loading');
+    mapElement.removeAttribute('aria-busy');
+  }
+}
+
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    loadMap();
+  }, { rootMargin: '600px' });
+  observer.observe(document.getElementById('peta'));
+} else {
+  loadMap();
+}

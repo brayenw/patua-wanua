@@ -16,5 +16,22 @@ function clearBuffer() {
 }
 for (const event of ['play', 'waiting', 'seeking', 'stalled', 'seeked']) video.addEventListener(event, showBuffer);
 for (const event of ['playing', 'canplay', 'pause', 'ended', 'error', 'abort', 'emptied']) video.addEventListener(event, clearBuffer);
-motion.addEventListener('change', () => motion.matches ? video.pause() : play());
-if (!motion.matches) play();
+let pageLoaded = document.readyState === 'complete';
+let inView = !('IntersectionObserver' in window);
+function updatePlayback() {
+  if (pageLoaded && inView && !document.hidden && !motion.matches && !navigator.connection?.saveData) play();
+  else video.pause();
+}
+if (!pageLoaded) window.addEventListener('load', () => {
+  pageLoaded = true;
+  updatePlayback();
+}, { once: true });
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    updatePlayback();
+  }).observe(video);
+}
+document.addEventListener('visibilitychange', updatePlayback);
+motion.addEventListener('change', updatePlayback);
+updatePlayback();

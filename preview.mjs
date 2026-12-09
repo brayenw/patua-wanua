@@ -30,10 +30,14 @@ function normalizeWhatsApp(value) {
   return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : null;
 }
 
-async function register(req, res) {
-  // VS Code Live Server serves the local form on a different port.
-  const previewOrigin = !hosted && ['http://127.0.0.1:5500', 'http://localhost:5500'].includes(req.headers.origin)
+// VS Code Live Server serves the static pages from dist on port 5500.
+function fromLiveServer(req) {
+  return !hosted && ['http://127.0.0.1:5500', 'http://localhost:5500'].includes(req.headers.origin)
     && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
+}
+
+async function register(req, res) {
+  const previewOrigin = fromLiveServer(req);
   if (previewOrigin) {
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
@@ -103,6 +107,8 @@ const server = http.createServer(async (req, res) => {
     const dataset = /^\/data\/(patua|wanua)\.json$/.exec(path);
     if (dataset) {
       const data = (await content.read('peta')).data[dataset[1]];
+      // The map on Live Server reads the counts saved from the dashboard.
+      if (fromLiveServer(req)) res.setHeader('Access-Control-Allow-Origin', req.headers.origin).setHeader('Vary', 'Origin');
       return res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' })
         .end(req.method === 'HEAD' ? undefined : JSON.stringify(data));
     }

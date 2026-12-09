@@ -11,8 +11,14 @@ export function hostingOrigin() {
 }
 
 export function databaseOptions() {
-  if (!process.env.DATABASE_URL) throw Error('DATABASE_URL diperlukan untuk hosting.');
-  return {connectionString:process.env.DATABASE_URL, connectionTimeoutMillis:10000};
+  const {DATABASE_URL, PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD} = process.env;
+  if (DATABASE_URL) return {connectionString:DATABASE_URL, connectionTimeoutMillis:10000};
+  if (!PGHOST || !PGDATABASE || !PGUSER || !PGPASSWORD) {
+    throw Error('Isi DATABASE_URL dari Internal Connection URL PostgreSQL, atau lengkapi PGHOST, PGDATABASE, PGUSER dan PGPASSWORD di environment aplikasi.');
+  }
+  const port = Number(PGPORT || 5432);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('PGPORT harus berupa nomor port PostgreSQL yang valid.');
+  return {host:PGHOST, port, database:PGDATABASE, user:PGUSER, password:PGPASSWORD, connectionTimeoutMillis:10000};
 }
 
 export function allowedRequest(req, origin) {

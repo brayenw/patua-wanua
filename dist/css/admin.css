@@ -134,6 +134,11 @@ td { width: 20%; }
 #editors thead th { color: var(--forest); font-size: .82rem; letter-spacing: .03em; }
 #editors tbody tr:nth-child(even) { background: #f7f8f2; }
 #editors tbody tr:focus-within { background: #edf2e6; }
+#editors tfoot :is(th, td) { background: #e8eee4; border-top: 2px solid var(--forest); border-bottom: 0; color: var(--forest); font-weight: 650; vertical-align: top; }
+#editors tfoot td { text-align: right; padding-right: 1.4rem; }
+.map-total { display: block; font-size: 1.05rem; }
+.map-total-change { display: block; margin-top: .1rem; font-size: .78rem; font-weight: 600; color: #8a6514; }
+.map-total-change[data-direction=down] { color: #903f31; }
 #editors td input { text-align: right; }
 .save-bar { position: sticky; z-index: 1; bottom: .5rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: .3rem; background: #f5f6ef; }
 .save-bar span { color: var(--muted); font-size: .9rem; }

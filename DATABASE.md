@@ -1,5 +1,71 @@
 # Database PATUA/WANUA
 
+## Deploy dari GitHub ke Dokploy di VPS IDCloudHost
+
+Satu proyek Dokploy berisi dua layanan di server yang sama, yaitu aplikasi Node.js 24 dan database PostgreSQL. Beranda, formulir, dan dashboard `/admin` memakai satu domain HTTPS. GitHub menyimpan kode dan aset bawaan. PostgreSQL menyimpan pendaftaran, akun admin, perubahan konten, dan unggahan media.
+
+### 1. Siapkan repositori dan panel Dokploy
+
+1. Di VS Code, buka folder `patua-wanua`. Simpan perubahan dan commit ke branch `main`. Gunakan **Publish to GitHub** untuk publikasi pertama atau **Push** jika repositori sudah terhubung. Di GitHub, cek bahwa `package.json`, `package-lock.json`, `preview.mjs`, `siapkan-hosting.mjs`, `src/`, dan `dist/` ada di branch itu. Simpan perubahan header dan footer di `src/komponen/` karena build menyusun ulang `dist/index.html`.
+2. Jika panel Dokploy sudah berjalan, lanjutkan ke langkah 2. Untuk VPS baru, Dokploy menyebut minimum **2 GB RAM dan 30 GB disk**. Dari pilihan IDCloudHost sebelumnya, disk **40 GB** memenuhi batas tersebut. Ubuntu 24.04 LTS tercantum dalam daftar distribusi yang telah diuji Dokploy. [Persyaratan dan instalasi resmi](https://docs.dokploy.com/docs/core/installation)
+3. Dari PowerShell, masuk ke VPS dengan `ssh -i "$env:USERPROFILE\.ssh\id_ed25519_patua_wanua" brayen@IP_PUBLIK_VPS`. Ganti `IP_PUBLIK_VPS` dengan IPv4 dari IDCloudHost dan sesuaikan nama pengguna jika perlu. Di terminal **Ubuntu VPS**, jalankan perintah berikut untuk instalasi pertama pada server baru. [Instalasi Dokploy](https://docs.dokploy.com/docs/core/installation)
+
+   ```sh
+   curl -fsSL https://dokploy.com/install.sh -o /tmp/install-dokploy.sh
+   sudo sh /tmp/install-dokploy.sh
+   ```
+
+4. Buka `http://IP_PUBLIK_VPS:3000` dan buat akun pengelola Dokploy. Untuk penyiapan awal, izinkan port 3000 dari IP pengelola. Port 80 dan 443 digunakan untuk situs dan sertifikat. Aktifkan HTTPS pada panel sebelum memasukkan kredensial produksi. [Pengaturan awal panel](https://docs.dokploy.com/docs/core/installation)
+
+### 2. Hubungkan GitHub dan buat PostgreSQL
+
+1. Di panel Dokploy buka **Git → GitHub → Create GitHub App**. Gunakan nama app yang unik, klik **Install**, lalu berikan akses ke repositori PATUA WANUA melalui **Only select repositories → Install & Authorize**. Jika GitHub sudah terhubung, cukup pastikan repositori muncul di pemilih Dokploy. [Integrasi GitHub](https://docs.dokploy.com/docs/core/github)
+2. Buka **Projects**, buat proyek `patua-wanua`, lalu pilih environment produksi. Tambah layanan **PostgreSQL**, isi nama database `patua_wanua`, buat kredensial database, dan klik **Deploy**. Tunggu sampai siap. Gunakan penyimpanan persisten untuk layanan ini.
+3. Pada layanan PostgreSQL, salin **Internal Connection URL**. Alamat ini menjadi `DATABASE_URL` aplikasi. Biarkan **External Port** kosong. Koneksi antarlayanan menggunakan nama host internal yang dibuat Dokploy. [Koneksi internal database](https://docs.dokploy.com/docs/core/databases/connection)
+4. **Jika pendaftar atau unggahan lokal harus ikut online**, pulihkan cadangan PostgreSQL lokal ke database tujuan yang masih kosong **sebelum deploy aplikasi pertama**. Ikuti [langkah pemindahan data lokal](#memindahkan-data-lokal). Untuk peluncuran dengan data awal repositori, langsung lanjut ke langkah 3.
+
+### 3. Buat aplikasi dan isi konfigurasi
+
+Di proyek dan environment yang sama, tambah **Application** bernama `patua-wanua-web`. Pada **Source**, pilih **GitHub**, repositori PATUA WANUA, branch `main`, dan **Build Path** `/` jika `package.json` terlihat di halaman utama repositori. Jika GitHub menampilkan folder pembungkus, pilih folder yang berisi `package.json`. Pilih **Build Type → Railpack** dan simpan. Proyek ini memakai satu replika aplikasi karena sesi login admin tersimpan di memori proses. [Build Type Dokploy](https://docs.dokploy.com/docs/core/applications/build-type)
+
+Pada tab **Environment** aplikasi, isi pengaturan berikut. Ganti ketiga nilai bertanda kurung sudut sebelum menyimpan. Gunakan pengelola kata sandi untuk membuat dan menyimpan sandi admin awal acak **tepat 8 karakter**, sesuai validasi aplikasi saat ini.
+
+```dotenv
+NODE_ENV=production
+PORT=8080
+PUBLIC_ORIGIN=https://<domain-website-anda>
+DATABASE_URL=<salin-Internal-Connection-URL-PostgreSQL>
+ADMIN_USERNAME=admin.patua
+ADMIN_PASSWORD=<sandi-awal-tepat-8-karakter>
+```
+
+Dokploy membaca `railpack.json` di direktori utama repositori. Konfigurasi itu memasang dependensi produksi, menjalankan build, lalu memulai aplikasi dengan `npm run start:hosting`. Node.js 24 ditentukan dalam `package.json`. Contoh `PUBLIC_ORIGIN` adalah `https://program.example.org`. Isi dengan domain utama situs, tanpa `/admin`. Saat startup, aplikasi menyiapkan tabel dan konten awal. Pada database hasil migrasi, gunakan akun dashboard yang sudah ada. [Konfigurasi Railpack](https://railpack.com/config/file/) · [Versi Node.js](https://railpack.com/languages/node/)
+
+Jika memakai kolom kredensial terpisah dari Dokploy, hapus `DATABASE_URL` dari Environment aplikasi dan gunakan blok pengganti berikut. Pertahankan `NODE_ENV=production` dan pengaturan domain serta admin di atas. Salin nama host internal persis dari layanan PostgreSQL dan masukkan kata sandi database asli. Simpan lalu **Redeploy** aplikasi. Jika kedua cara terisi, aplikasi memakai `DATABASE_URL`. [Kredensial internal Dokploy](https://docs.dokploy.com/docs/core/databases/connection)
+
+```dotenv
+PGHOST=<Internal Host>
+PGPORT=5432
+PGDATABASE=patua_wanua
+PGUSER=<User>
+PGPASSWORD=<Password database>
+```
+
+### 4. Pasang domain, deploy, lalu uji
+
+1. Di pengelola DNS domain Anda, buat record **A** untuk nama situs menuju **IPv4 publik VPS**. Misalnya, untuk `program.example.org`, isi nama record `program` pada zona `example.org`.
+2. Di aplikasi Dokploy, buka **Domains → Add Domain**. Isi **Host** dengan nama domain saja, **Path** dengan `/`, dan **Container Port** dengan **8080**. Aktifkan **HTTPS**, pilih **Let's Encrypt**, lalu simpan. [Konfigurasi domain Dokploy](https://docs.dokploy.com/docs/core/domains)
+3. Klik **Deploy**. Di **Deployments / Logs**, tunggu build selesai dan cari pesan `Database hosting siap.`. Buka `https://DOMAIN-ANDA/healthz`. Respons **OK** berarti aplikasi berhasil menghubungi PostgreSQL.
+4. Buka beranda dan kirim satu pendaftaran uji. Simpan nomor buktinya. Masuk ke `https://DOMAIN-ANDA/admin`, cek nomor yang sama di **Pendaftar**, lalu coba **Unduh Excel**. Periksa pemutaran video dan tampilan foto di beranda.
+5. Di layanan PostgreSQL, jadwalkan **Backups** ke penyimpanan S3 yang Anda kelola dan uji pemulihan di database terpisah. Untuk pembaruan situs, push perubahan ke branch `main` dan lihat riwayat **Deployments**. [Backup database](https://docs.dokploy.com/docs/core/databases/backups) · [Deploy dari GitHub](https://docs.dokploy.com/docs/core/github)
+
+| Gejala | Yang diperiksa |
+| --- | --- |
+| Domain menampilkan 502 | Pastikan aplikasi berjalan, `PORT=8080` cocok dengan **Container Port**, lalu baca log startup dan koneksi PostgreSQL. |
+| Beranda terbuka tetapi login atau pendaftaran mendapat 403 | Cocokkan `PUBLIC_ORIGIN` dengan alamat HTTPS yang benar-benar dipakai pengguna, termasuk subdomain atau `www`. Simpan perubahan dan deploy ulang. |
+| Muncul pesan sandi awal saat startup | Pada database baru, tetapkan `ADMIN_PASSWORD` tepat 8 karakter di Environment aplikasi, simpan, lalu deploy ulang. |
+| Situs aktif tetapi daftar pendaftar lama kosong | Periksa database tujuan pada `DATABASE_URL` dan apakah cadangan lokal sudah dipulihkan. Simpan backup terlebih dahulu jika situs sudah menerima pendaftar baru. |
+
 ## Menerbitkan situs di Render
 
 1. Simpan versi terbaru proyek di repositori Git pribadi yang bisa diakses Render. Sertakan `src`, `dist` (termasuk video), berkas Node.js di direktori utama, `package.json`, `package-lock.json`, dan `render.yaml`. Kredensial dan cadangan database disimpan terpisah.

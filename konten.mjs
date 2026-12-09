@@ -55,7 +55,7 @@ export function validContent(section, data, regions) {
       string(p.name, 120) && regions.has(p.region) && string(p.product, 120) &&
       string(p.description, 600, p.program === 'PATUA') && string(p.contact, 120) &&
       string(p.phone, 60) && [p.photo, p.logo].every(path => string(path, 2048) &&
-        (uploadedProfileImage.test(path) || /^gambar\/(?:[\w-]+\/)*[\w-]+\.(?:jpg|jpeg|png|svg)$/i.test(path) || /^https:\/\//i.test(path) && validLink(path))));
+        (uploadedProfileImage.test(path) || /^gambar\/(?:[\w-]+\/)*[\w-]+\.(?:jpg|jpeg|png|svg)$/i.test(path))));
   if (!object(data)) return false;
   return section === 'peta' && ['patua', 'wanua'].every(program => object(data[program]) &&
     Object.entries(data[program]).every(([region, n]) => regions.has(region) && count(n)));

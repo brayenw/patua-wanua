@@ -107,6 +107,16 @@ try {
   assert.equal(video.status,206);
   assert.equal(video.body.length,32);
   await stop();
+  // Repeat production startup with Dokploy's individual internal credentials.
+  // Scope the new connections to the same disposable schema as the first run.
+  if (!process.env.HOSTING_TEST_DATABASE_URL) {
+    delete env.DATABASE_URL;
+    Object.assign(env, {
+      PGHOST:url.hostname, PGPORT:url.port, PGDATABASE:url.pathname.slice(1),
+      PGUSER:decodeURIComponent(url.username), PGPASSWORD:decodeURIComponent(url.password),
+      PGOPTIONS:'-c search_path=' + schema
+    });
+  }
   await initialize({...env,ADMIN_PASSWORD:''});
   await start();
   assert.match((await request('/')).body.toString(),/Berita uji hosting/);
