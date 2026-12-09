@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { validContent } from './konten.mjs';
 import { allowedRequest } from './hosting.mjs';
 import { validNewPassword } from './dist/js/aturan-sandi.js';
-import { maxMediaBytes, mediaTypes, uploadedProfileImage } from './dist/js/foto-berita.js';
+import { maxMediaBytes, maxImageBytes, maxVideoBytes, mediaTypes, uploadedProfileImage } from './dist/js/foto-berita.js';
 import { workbookPendaftar } from './ekspor-pendaftar.mjs';
 
 function mediaExtension(bytes) {
@@ -178,6 +178,7 @@ export function createContentStore(store, regions, origin) {
       const bytes = Buffer.from(await file.arrayBuffer());
       const ext = mediaExtension(bytes);
       if (!ext || mediaTypes[ext] !== file.type || (profile && ext === 'mp4')) return send(415, {});
+      if (bytes.length > (ext === 'mp4' ? maxVideoBytes : maxImageBytes)) return send(413, {});
       const path = '/media-' + section + '/' + createHash('sha256').update(bytes).digest('hex') + '.' + ext;
       uploads.set(path, bytes);
       item[profile ? match[1] : 'media'] = path;

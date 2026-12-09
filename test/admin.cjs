@@ -184,6 +184,11 @@ assert((await (await fetch(url)).text()).includes('src="'+imagePath+'"'));
 const clip = Buffer.from(await (await fetch(url+'video/rekap-2026.mp4',{headers:{Range:'bytes=0-4095'}})).arrayBuffer());
 assert.equal((await uploadProfile([changedProfile], 4, [['logo-0', new Blob([clip], {type:'video/mp4'})]])).status,415);
 console.log('OK: unggah dua gambar profil, ganti logo saja, pertahankan gambar lama dan tampilkan hasil di situs.');
+// Per-file limits: photos up to 2 MB, videos up to 20 MB. Oversized files change nothing.
+assert.equal((await upload(Buffer.concat([jpg, Buffer.alloc(2 * 1024 * 1024)]),'image/jpeg',2)).status,413);
+assert.equal((await upload(Buffer.concat([clip, Buffer.alloc(20 * 1024 * 1024)]),'video/mp4',2)).status,413);
+assert.equal((await uploadProfile([changedProfile], 4, [['photo-0', new Blob([Buffer.concat([jpg, Buffer.alloc(2 * 1024 * 1024)])], {type:'image/jpeg'})]])).status,413);
+console.log('OK: tolak foto di atas 2 MB dan video di atas 20 MB.');
 cards[0].category='kegiatan-patua-wanua';
 const movie = await upload(clip,'video/mp4',2);
 assert.equal(movie.status,200);

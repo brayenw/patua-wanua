@@ -1,5 +1,6 @@
-import { cardPhoto, photoPath, maxMediaBytes, mediaTypes, newsCategories, newsCategory } from './foto-berita.js';
+import { cardPhoto, photoPath, maxMediaBytes, maxImageBytes, maxVideoBytes, mediaTypes, newsCategories, newsCategory } from './foto-berita.js';
 import { loadRegistrations } from './pendaftar.js';
+import { shrinkImage, formatBytes } from './perkecil-gambar.js';
 
 const workspace = document.querySelector('#workspace');
 const editors = document.querySelector('#editors');
@@ -31,6 +32,47 @@ function field(parent, title, name, value, options = {}) {
   label.append(input);
   parent.append(label);
   return input;
+}
+
+// The upload that will be sent for each file input, after photos are shrunk.
+const preparedUploads = new WeakMap();
+const chosenUpload = input => preparedUploads.get(input) ?? input.files[0];
+
+// Shrinks a chosen photo, checks the size limits and reports the result next to the input.
+async function prepareUpload(input, note, { maxSide, keepPng = false, video = false, noun = 'Foto' }) {
+  preparedUploads.delete(input);
+  const original = input.files[0];
+  note.textContent = '';
+  note.dataset.state = '';
+  if (!original) return input.setCustomValidity('');
+  const types = video ? Object.values(mediaTypes) : ['image/jpeg', 'image/png'];
+  let problem = types.includes(original.type) ? '' : (video ? 'Pilih berkas JPG, PNG, atau MP4.' : 'Pilih gambar JPG atau PNG.');
+  if (!problem && original.type === 'video/mp4') {
+    if (original.size > maxVideoBytes) {
+      problem = `Video ${formatBytes(original.size)} terlalu besar. Maksimal ${formatBytes(maxVideoBytes)}; perkecil resolusi atau durasinya dulu.`;
+    } else {
+      note.textContent = 'Video ' + formatBytes(original.size) + '.';
+    }
+  } else if (!problem) {
+    input.setCustomValidity(noun + ' sedang diperkecil. Tunggu sebentar.');
+    note.textContent = 'Memperkecil ' + noun.toLowerCase() + '…';
+    const upload = await shrinkImage(original, maxSide, { keepPng });
+    // Another file may have been chosen while this one was processed.
+    if (input.files[0] !== original) return;
+    preparedUploads.set(input, upload);
+    if (upload.size > maxImageBytes) {
+      problem = `${noun} masih ${formatBytes(upload.size)} setelah diperkecil. Maksimal ${formatBytes(maxImageBytes)}.`;
+    } else {
+      note.textContent = upload === original
+        ? noun + ' ' + formatBytes(upload.size) + '.'
+        : `${noun} diperkecil otomatis: ${formatBytes(original.size)} → ${formatBytes(upload.size)}.`;
+    }
+  }
+  input.setCustomValidity(problem);
+  if (problem) {
+    note.textContent = problem;
+    note.dataset.state = 'error';
+  }
 }
 
 function editorRow(list, title) {
@@ -83,10 +125,15 @@ function information(form, data) {
     const file = element('input');
     file.type = 'file';
     file.accept = Object.values(mediaTypes).join(',');
-    uploadLabel.append(file, element('small', 'JPG, PNG, atau MP4. Total berkas baru maksimal 40 MB per penyimpanan.'));
+    const uploadNote = element('small', '', 'upload-note');
+    uploadNote.setAttribute('aria-live', 'polite');
+    uploadLabel.append(file, element('small', `Foto JPG/PNG diperkecil otomatis (maksimal ${formatBytes(maxImageBytes)}). Video MP4 maksimal ${formatBytes(maxVideoBytes)}.`), uploadNote);
     const preview = element('div');
     const resetMedia = button('Gunakan foto bawaan', () => {
       file.value = '';
+      preparedUploads.delete(file);
+      file.setCustomValidity('');
+      uploadNote.textContent = '';
       card.dataset.media = '';
       updatePreview();
       form.dispatchEvent(new Event('input'));
@@ -95,10 +142,8 @@ function information(form, data) {
     function updatePreview() {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       objectUrl = null;
-      const chosen = file.files[0];
+      const chosen = chosenUpload(file);
       resetMedia.hidden = !chosen && !card.dataset.media;
-      file.setCustomValidity(chosen && (!Object.values(mediaTypes).includes(chosen.type) || chosen.size > maxMediaBytes)
-        ? 'Pilih berkas JPG, PNG, atau MP4 hingga 40 MB.' : '');
       if (chosen && file.validity.valid) objectUrl = URL.createObjectURL(chosen);
       const custom = objectUrl || card.dataset.media;
       const src = custom || photoPath(photo);
@@ -120,10 +165,15 @@ function information(form, data) {
       preview.append(media);
     }
     updatePreview();
-    file.addEventListener('change', updatePreview);
+    file.addEventListener('change', async () => {
+      await prepareUpload(file, uploadNote, { maxSide: 1920, video: true });
+      updatePreview();
+    });
     card.addEventListener('media-saved', event => {
       card.dataset.media = event.detail.media || '';
       file.value = '';
+      preparedUploads.delete(file);
+      uploadNote.textContent = '';
       updatePreview();
     });
     photoLabel.append(select);
@@ -205,13 +255,13 @@ function profiles(form, data) {
       file.dataset.saved = item[key] || '';
       const preview = element('img', undefined, 'profile-image-preview');
       preview.alt = 'Pratinjau ' + title.toLowerCase();
+      const note = element('small', '', 'upload-note');
+      note.setAttribute('aria-live', 'polite');
       let objectUrl;
       function updateImage() {
         if (objectUrl) URL.revokeObjectURL(objectUrl);
-        const chosen = file.files[0];
+        const chosen = chosenUpload(file);
         file.required = !file.dataset.saved;
-        file.setCustomValidity(chosen && (!['image/jpeg', 'image/png'].includes(chosen.type) || chosen.size > maxMediaBytes)
-          ? 'Pilih gambar JPG atau PNG hingga 40 MB.' : '');
         objectUrl = chosen && file.validity.valid ? URL.createObjectURL(chosen) : '';
         const src = objectUrl || file.dataset.saved;
         for (const image of key === 'photo' ? [preview, thumb] : [preview]) {
@@ -220,18 +270,23 @@ function profiles(form, data) {
           else image.removeAttribute('src');
         }
       }
-      file.addEventListener('change', updateImage);
+      file.addEventListener('change', async () => {
+        await prepareUpload(file, note, key === 'logo' ? { maxSide: 600, keepPng: true, noun: 'Logo' } : { maxSide: 1600 });
+        updateImage();
+      });
       row.addEventListener('media-saved', event => {
         file.dataset.saved = event.detail[key];
         file.value = '';
+        preparedUploads.delete(file);
+        note.textContent = '';
         updateImage();
       });
       row.addEventListener('profile-removed', () => { if (objectUrl) URL.revokeObjectURL(objectUrl); });
-      label.append(file, preview);
+      label.append(file, note, preview);
       fields.append(label);
       updateImage();
     }
-    fields.append(element('small', 'Pilih JPG atau PNG. Total unggahan baru maksimal 40 MB setiap kali menyimpan.', 'profile-upload-help'));
+    fields.append(element('small', `Pilih JPG atau PNG. Foto dan logo diperkecil otomatis, maksimal ${formatBytes(maxImageBytes)} per gambar.`, 'profile-upload-help'));
     field(fields, 'Nama narahubung', 'contact', item.contact || '');
     field(fields, 'Nomor kontak', 'phone', item.phone || '', { limit: 60 });
     fields.append(button('Hapus profil', () => {
@@ -348,7 +403,7 @@ async function request(section = '', payload, files = []) {
   }
   if (response.status === 409) throw Error('Bagian ini telah diubah dari jendela lain. Salin perubahanmu, lalu muat ulang untuk melihat versi terbaru.');
   if (response.status === 422) throw Error('Periksa angka, isian wajib, dan tautan sebelum menyimpan.');
-  if (response.status === 413) throw Error('Ukuran unggahan melebihi batas penyimpanan.');
+  if (response.status === 413) throw Error(`Ukuran berkas melebihi batas. Foto maksimal ${formatBytes(maxImageBytes)}, video maksimal ${formatBytes(maxVideoBytes)}, dan total ${formatBytes(maxMediaBytes)} per penyimpanan.`);
   if (response.status === 415) throw Error(section === 'profil' ? 'Pilih gambar JPG atau PNG untuk profil.' : 'Format berkas belum didukung. Pilih foto JPG, PNG, atau video MP4.');
   if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) {
     throw Error('Dashboard belum bisa dihubungi. Muat ulang halaman atau hubungi pengelola situs.');
@@ -411,7 +466,7 @@ function setup() {
         const files = [];
         cards.forEach((card, i) => {
           for (const input of card.querySelectorAll('input[type=file]')) {
-            if (input.files.length) files.push([(input.name || 'file') + '-' + i, input.files[0]]);
+            if (input.files.length) files.push([(input.name || 'file') + '-' + i, chosenUpload(input)]);
           }
         });
         state[id] = await request(id, { revision: state[id].revision, data }, files);
