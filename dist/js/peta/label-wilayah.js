@@ -13,7 +13,8 @@ const regionLabelAnchors = {
   "Kabupaten Minahasa": [1.16902, 124.96401],
   "Kabupaten Minahasa Selatan": [1.0472, 124.44495],
   "Kabupaten Minahasa Tenggara": [1.01173, 124.72539],
-  "Kabupaten Minahasa Utara": [1.59621, 125.00887]
+  "Kabupaten Minahasa Utara": [1.59621, 125.00887],
+  "Kabupaten Kepulauan Siau Tagulandang Biaro": [2.77131, 125.40888]
 };
 
 export function addRegionLabels(map, getActiveLabel) {
@@ -39,7 +40,7 @@ export function addRegionLabels(map, getActiveLabel) {
       const point = map.latLngToContainerPoint(position);
       const compact = map.getZoom() < 8.5;
       const full = name.replace(/^(Kabupaten|Kota) /, '');
-      node.textContent = compact ? full.replace('Bolaang Mongondow', 'Bolmong').replace('Kepulauan ', 'Kep. ') : full;
+      node.textContent = compact ? full.replace('Bolaang Mongondow', 'Bolmong').replace('Kepulauan Siau Tagulandang Biaro', 'Sitaro').replace('Kepulauan ', 'Kep. ') : full;
       node.classList.toggle('is-active', name === active);
       node.hidden = false;
       const w = node.offsetWidth / 2;

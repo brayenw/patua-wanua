@@ -29,15 +29,13 @@ const sessionHeaders = {Cookie:cookie, 'Content-Type':'application/json'};
 assert.equal((await fetch(api,{headers:sessionHeaders})).status,200);
 assert.equal(new URL((await fetch(url+'admin',{headers:sessionHeaders})).url).pathname,'/admin.html');
 const state=await (await fetch(api,{headers:sessionHeaders})).json();
-const retiredRegion = 'Kabupaten Kepulauan Siau Tagulandang Biaro';
-assert.equal(state.regions.length,14);
-assert(!state.regions.includes(retiredRegion));
+const sitaro = 'Kabupaten Kepulauan Siau Tagulandang Biaro';
+assert.equal(state.regions.length,15);
+assert(state.regions.includes(sitaro));
 const boundaries = await (await fetch(url+'data/sulawesi-utara.geojson')).json();
 assert.deepEqual(boundaries.features.map(f => f.properties.label).sort(), [...state.regions].sort());
-for (const program of ['patua','wanua']) {
-  assert(!Object.hasOwn(state.peta.data[program],retiredRegion));
-  assert(!Object.hasOwn(await (await fetch(url+'data/'+program+'.json')).json(),retiredRegion));
-}
+assert.equal(state.peta.data.patua[sitaro],1);
+assert.equal((await (await fetch(url+'data/patua.json')).json())[sitaro],1);
 const registration = {requestId:randomUUID(),program:'PATUA',nama:'Uji',email:'uji@example.org',whatsapp:'0812 3456-7890',wilayah:state.regions[0]};
 const listUrl = api + '/pendaftaran';
 const excelUrl = listUrl + '/excel';
@@ -56,7 +54,7 @@ const readRegistrations = async (suffix = '') => (await fetch(listUrl + suffix,{
 assert.equal((await fetch(listUrl)).status,401);
 assert.deepEqual(await readRegistrations(),{pendaftar:[],berikutnya:null});
 const register=async()=> (await (await fetch(url+'api/pendaftaran-2027',{method:'POST',headers,body:JSON.stringify(registration)})).json()).nomor;
-assert.equal((await fetch(url+'api/pendaftaran-2027',{method:'POST',headers,body:JSON.stringify({...registration,wilayah:retiredRegion})})).status,400);
+assert.equal((await fetch(url+'api/pendaftaran-2027',{method:'POST',headers,body:JSON.stringify({...registration,wilayah:'Kabupaten Tidak Ada'})})).status,400);
 for (const whatsapp of [undefined, 'nomor salah', '0812']) {
   const invalid = await fetch(url+'api/pendaftaran-2027',{method:'POST',headers,body:JSON.stringify({...registration,whatsapp})});
   assert.equal(invalid.status,422);
@@ -106,7 +104,7 @@ assert.equal((await video.arrayBuffer()).byteLength,32);
 const put=(id,data,version=0)=>fetch(api+'/'+id,{method:'PUT',headers:sessionHeaders,body:JSON.stringify({revision:version,data})});
 const cards=state.informasi.data.slice(0,1);
 const initialHtml = await (await fetch(url)).text();
-assert(!initialHtml.includes(retiredRegion));
+assert(initialHtml.includes('<option>' + sitaro + '</option>'));
 assert(initialHtml.includes('<li data-category="patua">'));
 for (const photo of ['lokakarya', 'lapangan', 'peserta']) {
   const path = 'gambar/berita-' + photo + '.jpg';
@@ -208,7 +206,7 @@ assert.equal((await (await fetch(url+'data/wanua.json')).json())[region],undefin
 counts.patua[region]=-1;assert.equal((await put('peta',counts,1)).status,422);
 assert.equal((await fetch(sessionUrl,{method:'DELETE',headers:sessionHeaders})).status,200);
 assert.equal((await fetch(api,{headers:sessionHeaders})).status,401);
-console.log('OK: login, 14 wilayah, 3 editor, tampilan publik, validasi dan konflik.');
+console.log('OK: login, 15 wilayah termasuk Sitaro, 3 editor, tampilan publik, validasi dan konflik.');
 const accountUrl=api+'/account';
 const recoveryUrl=api+'/recovery';
 const post=(endpoint,body,h=headers)=>fetch(endpoint,{method:'POST',headers:h,body:JSON.stringify(body)});

@@ -13,11 +13,10 @@ const publicDir = fileURLToPath(new URL('./dist', import.meta.url));
 const origin = hosted ? hostingOrigin() : null;
 const store = await openStore(!hosted && process.env.REGISTRATION_TEST === '1');
 const geoPath = '/data/sulawesi-utara.geojson';
-const boundaries = JSON.parse(await store.bytes(geoPath,0,await store.size(geoPath)));
-// Existing databases can contain the older boundary file from the first installation.
-boundaries.features = boundaries.features.filter(f => f.properties.label !== 'Kabupaten Kepulauan Siau Tagulandang Biaro');
-const geo = Buffer.from(JSON.stringify(boundaries));
-const regions = new Set(boundaries.features.map(f => f.properties.label));
+// Region boundaries ship with the code. A database copy from an older install
+// is not updated by a deploy, so it would show an outdated set of regions.
+const geo = await readFile(new URL('./dist' + geoPath, import.meta.url));
+const regions = new Set(JSON.parse(geo).features.map(f => f.properties.label));
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.geojson': 'application/geo+json', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4' };
 const content = createContentStore(store, regions, origin);
 mime['.svg'] = 'image/svg+xml';
