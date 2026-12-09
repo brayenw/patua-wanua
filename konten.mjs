@@ -12,7 +12,7 @@ export function renderContent(html, { informasi, profil }) {
       const photo = cardPhoto(card.photo, index);
       const upload = uploadedMediaPath.test(card.media) ? card.media : '';
       const media = upload.endsWith('.mp4')
-        ? `<video class="info-photo" src="${upload}" aria-label="${escape(card.title)}" controls playsinline preload="metadata"></video>`
+        ? `<video class="info-photo" src="${upload}" aria-label="${escape(card.title)}" controls loop playsinline disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback" preload="metadata"></video>`
         : `<img class="info-photo" src="${upload || photoPath(photo)}" alt="${escape(upload ? card.title : photo.alt)}" width="720" height="406" loading="lazy" decoding="async">`;
       return `<li data-category="${newsCategory(card.category).id}">${media}<h3>${escape(card.title)}</h3><p>${escape(card.description)}</p>${card.url ? `<a href="${escape(card.url)}">${escape(card.link)}</a>` : ''}</li>`;
     }).join('\n'),
