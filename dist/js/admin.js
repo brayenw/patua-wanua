@@ -111,6 +111,7 @@ function information(form, data) {
     const {row: card, thumb, heading, detail, fields} = editorRow(list, item.title || 'Kartu baru');
     const title = field(fields, 'Judul', 'title', item.title);
     title.addEventListener('input', () => { heading.textContent = title.value.trim() || 'Kartu baru'; });
+    field(fields, 'Sub judul (opsional)', 'subtitle', item.subtitle || '', { optional: true, limit: 200 });
     const photoLabel = element('label', 'Media kartu');
     const select = element('select');
     select.name = 'category';
@@ -179,6 +180,7 @@ function information(form, data) {
     photoLabel.append(select);
     fields.append(photoLabel, uploadLabel, preview, resetMedia);
     const description = field(fields, 'Isi informasi', 'description', item.description, { multiline: true, limit: 1000 });
+    description.parentElement.append(element('small', 'Kartu menampilkan separuh kata pertama diikuti "selengkapnya". Isi lengkap tampil saat kartu diklik.'));
     detail.textContent = description.value;
     description.addEventListener('input', () => { detail.textContent = description.value; });
     field(fields, 'Teks tautan (opsional)', 'link', item.link, { optional: true });

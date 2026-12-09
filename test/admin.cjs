@@ -114,7 +114,10 @@ for (const photo of ['lokakarya', 'lapangan', 'peserta']) {
 cards[0].title='Kartu <uji>';
 cards[0].photo='peserta';
 cards[0].category='wanua';
+cards[0].subtitle='Sub <uji>';
+cards[0].description='satu dua tiga empat lima';
 assert.equal((await put('informasi',cards)).status,200);
+assert.equal((await put('informasi',[{...cards[0],subtitle:'x'.repeat(201)}],1)).status,422);
 assert.equal((await put('informasi',cards)).status,409);
 assert.equal((await put('informasi',[{...cards[0],url:'javascript:1'}],1)).status,422);
 assert.equal((await put('informasi',[{...cards[0],category:'lain'}],1)).status,422);
@@ -131,7 +134,7 @@ assert.equal((await put('profil',profiles)).status,200);
 assert.equal((await put('profil',[{...profiles[1], description:''}],1)).status,422);
 assert.equal((await put('profil',[{...profiles[0], logo:'javascript:0'}],1)).status,422);
 const html=await (await fetch(url)).text();
-assert.match(html, /<li data-category="wanua"><img class="info-photo" src="gambar\/berita-peserta\.jpg"[^>]+><h3>Kartu &lt;uji&gt;<\/h3>/);
+assert.match(html, /<li data-category="wanua"><img class="info-photo" src="gambar\/berita-peserta\.jpg"[^>]+><h3>Kartu &lt;uji&gt;<\/h3><p class="info-subtitle">Sub &lt;uji&gt;<\/p><p class="info-summary">satu dua tiga… <span class="info-more">selengkapnya<\/span><\/p><p class="info-full" hidden>satu dua tiga empat lima<\/p>/);
 assert(html.includes('Poktan &lt;uji&gt;') && html.includes(profiles[1].description));
 async function upload(file, type, revision, auth = true) {
   const form = new FormData();

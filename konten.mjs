@@ -6,6 +6,13 @@ const escape = value => String(value).replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
 
+export function summarize(text) {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const half = Math.ceil(words.length / 2);
+  if (half >= words.length) return words.join(' ');
+  return words.slice(0, half).join(' ').replace(/[,;:.!?–-]+$/, '') + '…';
+}
+
 export function renderContent(html, { informasi, profil }) {
   const blocks = {
     informasi: informasi.map((card, index) => {
@@ -14,7 +21,10 @@ export function renderContent(html, { informasi, profil }) {
       const media = upload.endsWith('.mp4')
         ? `<video class="info-photo" src="${upload}" aria-label="${escape(card.title)}" controls loop playsinline disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback" preload="metadata"></video>`
         : `<img class="info-photo" src="${upload || photoPath(photo)}" alt="${escape(upload ? card.title : photo.alt)}" width="720" height="406" loading="lazy" decoding="async">`;
-      return `<li data-category="${newsCategory(card.category).id}">${media}<h3>${escape(card.title)}</h3><p>${escape(card.description)}</p>${card.url ? `<a href="${escape(card.url)}">${escape(card.link)}</a>` : ''}</li>`;
+      const subtitle = card.subtitle?.trim() ? `<p class="info-subtitle">${escape(card.subtitle.trim())}</p>` : '';
+      // The card shows the first half of the words. The reader shows the full text.
+      const summary = `<p class="info-summary">${escape(summarize(card.description))} <span class="info-more">selengkapnya</span></p><p class="info-full" hidden>${escape(card.description)}</p>`;
+      return `<li data-category="${newsCategory(card.category).id}">${media}<h3>${escape(card.title)}</h3>${subtitle}${summary}${card.url ? `<a href="${escape(card.url)}">${escape(card.link)}</a>` : ''}</li>`;
     }).join('\n'),
     profil: profil.map(p => {
       const farmer = p.program === 'PATUA';
@@ -46,6 +56,7 @@ function validLink(url) {
 export function validContent(section, data, regions) {
   if (section === 'informasi') return Array.isArray(data) && data.length >= 1 && data.length <= 30 &&
     data.every(c => object(c) && string(c.title, 120) && string(c.description, 1000) &&
+      (c.subtitle === undefined || string(c.subtitle, 200, true)) &&
       (c.category === undefined || newsCategory(c.category).id === c.category) &&
       (c.photo === undefined || photos.some(photo => photo.id === c.photo)) &&
       (c.media === undefined || typeof c.media === 'string' && uploadedMediaPath.test(c.media)) &&

@@ -63,10 +63,19 @@ function open(card) {
   const heading = document.createElement('h2');
   heading.id = 'judul-baca-berita';
   heading.textContent = title.textContent;
+  body.append(category, heading);
+  const subtitle = card.querySelector('.info-subtitle');
+  if (subtitle) {
+    const sub = document.createElement('p');
+    sub.className = 'info-dialog-subtitle';
+    sub.textContent = subtitle.textContent;
+    body.append(sub);
+  }
   const text = document.createElement('p');
   text.className = 'info-dialog-text';
-  text.textContent = card.querySelector(':scope > p').textContent;
-  body.append(category, heading, text);
+  // The card itself only shows a summary. The full text is kept hidden in the card.
+  text.textContent = (card.querySelector('.info-full') ?? card.querySelector(':scope > p:not(.info-subtitle)')).textContent;
+  body.append(text);
   if (link) {
     const action = link.cloneNode(true);
     action.className = 'info-dialog-link';
@@ -119,11 +128,6 @@ function prepare(card) {
   button.textContent = title.textContent;
   title.replaceChildren(button);
   card.classList.add('info-card-readable');
-  const hint = document.createElement('span');
-  hint.className = 'info-read-hint';
-  hint.setAttribute('aria-hidden', 'true');
-  hint.textContent = 'Klik untuk membaca';
-  card.querySelector(':scope > p')?.after(hint);
 }
 
 for (const card of track.children) prepare(card);
