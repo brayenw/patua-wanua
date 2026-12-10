@@ -24,9 +24,23 @@
 .header-logos img { display: block; height: clamp(2rem, 4.5vw, 3.15rem); width: auto; mix-blend-mode: multiply; }
 .header nav { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
 .header-menu { position: relative; }
-.header-menu summary { padding: .55rem .5rem; cursor: pointer; font-size: .9rem; font-weight: 700; }
+.header-menu summary { position: relative; display: flex; align-items: center; min-height: 2.6rem; padding: .45rem .75rem .45rem 2.25rem; border: 1px solid #9fbcd0; border-radius: .4rem; background: #ffffffa6; cursor: pointer; font-size: .9rem; font-weight: 700; list-style: none; -webkit-tap-highlight-color: transparent; }
+.header-menu summary::-webkit-details-marker { display: none; }
+/* Ikon tiga garis yang berubah menjadi silang saat menu terbuka. */
+.header-menu summary::before, .header-menu summary::after { content: ""; position: absolute; left: .75rem; top: 50%; width: 1rem; height: 2px; margin-top: -1px; border-radius: 1px; background: currentColor; }
+.header-menu summary::before { box-shadow: 0 -5px currentColor, 0 5px currentColor; }
+.header-menu summary::after { opacity: 0; }
+.header-menu[open] summary { background: var(--green); border-color: var(--green); color: white; }
+.header-menu[open] summary::before { box-shadow: 0 0 transparent, 0 0 transparent; rotate: 45deg; }
+.header-menu[open] summary::after { opacity: 1; rotate: -45deg; }
+@media (prefers-reduced-motion: no-preference) {
+  .header-menu summary { transition: background-color .18s, color .18s, scale .12s; }
+  .header-menu summary::before, .header-menu summary::after { transition: rotate .22s ease-out, box-shadow .22s ease-out, opacity .15s; }
+}
+.header-menu summary:hover { background: #ffffff; }
+.header-menu[open] summary:hover { background: #285841; }
 .header-menu summary:focus-visible { outline: 3px solid #b15b2d; }
-.header-links { position: absolute; z-index: 10; right: 0; top: 100%; min-width: 9.5rem; padding: .35rem; background: white; border: 1px solid #ced9ce; border-radius: .5rem; box-shadow: 0 .35rem 1rem #14291a19; }
+.header-links { position: absolute; z-index: 10; right: 0; top: calc(100% + .4rem); min-width: 11rem; padding: .35rem; background: white; border: 1px solid #ced9ce; border-radius: .6rem; box-shadow: 0 .5rem 1.4rem #14291a26; }
 .header-register { background: var(--green); color: white; white-space: nowrap; }
 @media (max-width: 30rem) {
   .header-logos { gap: .4rem; }
@@ -47,4 +61,16 @@
 
 @media (max-width: 43rem) {
   .bar { flex-wrap: wrap; gap: .35rem 1rem; padding-block: .75rem; }
+  .header nav { gap: .4rem; }
+  .header-menu summary, .header-register { min-height: 2.75rem; }
+  .header nav .header-register { display: flex; align-items: center; }
+  .header-links { width: min(15rem, calc(100vw - 2rem)); padding: .45rem; }
+  .header nav .header-links a { display: flex; align-items: center; min-height: 2.9rem; font-size: 1rem; }
+}
+/* Respons sentuh: tombol sedikit mengecil saat ditekan. */
+.header a, .header summary { -webkit-tap-highlight-color: transparent; }
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .header nav a { transition: background-color .15s, color .15s, scale .12s; }
+  .header nav a:active, .header-menu summary:active { scale: .95; }
+  .header-links a:active { background-color: #e0eadb; }
 }

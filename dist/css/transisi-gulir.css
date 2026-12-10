@@ -36,6 +36,14 @@
       exit 100% { opacity: .25; translate: 0 -.65rem; }
     }
 
+    /* Di ponsel bagian yang masih dibaca di atas layar tidak ikut memudar. */
+    @media (max-width: 43rem) {
+      @keyframes gulir-konten {
+        entry 0% { opacity: .25; translate: 0 .65rem; }
+        entry 65%, exit 100% { opacity: 1; translate: none; }
+      }
+    }
+
     @keyframes gulir-kartu {
       entry 0%, exit 100% { opacity: .35; }
       entry 65%, exit 35% { opacity: 1; }
