@@ -241,7 +241,7 @@
     <section id="daftar" class="wrap section" aria-labelledby="judul-daftar">
       <div class="section-heading">
         <h2 id="judul-daftar">Pendaftaran program 2027</h2>
-        <p>Pilih program, lalu isi nama lengkap, email, nomor WhatsApp, dan wilayah Anda. Simpan nomor bukti yang muncul setelah pendaftaran terkirim.</p>
+        <p>Pilih program, lalu isi nama lengkap, email, nomor WhatsApp, wilayah, dan foto produk atau komoditas Anda. Simpan nomor bukti yang muncul setelah pendaftaran terkirim.</p>
       </div>
       <form id="form-daftar" class="registration" method="post" action="/api/pendaftaran-2027">
         <label>Program pilihan
@@ -270,6 +270,15 @@
                 <option>Kota Tomohon</option>
           </select>
         </label>
+        <div class="registration-photo">
+          <label for="foto-daftar">Foto produk atau komoditas</label>
+          <p id="petunjuk-foto" class="registration-hint">Satu foto JPG atau PNG yang jelas, misalnya hasil panen atau produk yang dijual. Foto besar dikecilkan otomatis.</p>
+          <div class="registration-photo-row">
+            <input id="foto-daftar" type="file" name="foto" accept="image/jpeg,image/png" aria-describedby="petunjuk-foto status-foto" required>
+            <img class="registration-preview" alt="" hidden>
+          </div>
+          <p id="status-foto" class="registration-hint" aria-live="polite"></p>
+        </div>
         <button class="button button-dark" type="submit" disabled>Kirim pendaftaran</button>
         <noscript>Aktifkan JavaScript untuk mengirim pendaftaran.</noscript>
       </form>

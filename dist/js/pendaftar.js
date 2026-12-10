@@ -20,6 +20,21 @@ function registrationRow(record) {
   const receipt = document.createElement('small');
   receipt.textContent = 'Nomor bukti ' + record.nomor + ' · ' + formatDate.format(new Date(record.waktu)) + ' WITA';
   item.append(name,email,whatsapp,program,receipt);
+  if (record.ada_foto) {
+    const photoUrl = '/api/admin/pendaftaran/foto/' + encodeURIComponent(record.nomor);
+    const link = document.createElement('a');
+    link.className = 'foto-pendaftar';
+    link.href = photoUrl;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const image = document.createElement('img');
+    image.src = photoUrl + '?ukuran=kecil';
+    image.alt = 'Foto produk atau komoditas ' + record.nama + ', buka ukuran penuh';
+    image.loading = 'lazy';
+    link.append(image);
+    item.classList.add('ada-foto');
+    item.prepend(link);
+  }
   return item;
 }
 

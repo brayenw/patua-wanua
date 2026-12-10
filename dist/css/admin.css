@@ -158,6 +158,12 @@ td { width: 20%; }
 .pendaftar-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 #daftar-pendaftar li { display: grid; gap: .15rem; padding: .8rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 #daftar-pendaftar small { color: var(--muted); }
+#pendaftaran .hint { margin: 0 0 .5rem; color: var(--muted); font-size: .9rem; }
+#daftar-pendaftar li.ada-foto { grid-template-columns: 5.5rem minmax(0, 1fr); column-gap: .9rem; }
+#daftar-pendaftar li.ada-foto > :not(.foto-pendaftar) { grid-column: 2; }
+.foto-pendaftar { grid-column: 1; grid-row: 1 / span 5; align-self: start; display: block; border-radius: .45rem; }
+.foto-pendaftar img { display: block; width: 5.5rem; height: 5.5rem; object-fit: cover; border: 1px solid var(--line); border-radius: .45rem; background: #eef2ec; }
+.foto-pendaftar:focus-visible { outline: 3px solid #b15b2d; outline-offset: 2px; }
 @media (max-width: 40rem) {
   .dashboard-page .bar, .dashboard-page main { width: calc(100% - 1.5rem); }
   .dashboard-page .bar { min-height: 3.6rem; }

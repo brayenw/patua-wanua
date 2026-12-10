@@ -26,6 +26,8 @@ export const maxMediaBytes = 40 * 1024 * 1024;
 // Per-file limits keep pages quick to load. Photos are shrunk in the dashboard first.
 export const maxImageBytes = 2 * 1024 * 1024;
 export const maxVideoBytes = 20 * 1024 * 1024;
-export const mediaTypes = { jpg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4' };
+// Foto produk/komoditas dari formulir pendaftaran. Gambar kecil disisipkan ke Excel.
+export const maxThumbBytes = 200 * 1024;
+export const mediaTypes ={ jpg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4' };
 export const uploadedMediaPath = /^\/media-informasi\/[a-f0-9]{64}\.(jpg|png|mp4)$/;
 export const uploadedProfileImage = /^\/media-profil\/[a-f0-9]{64}\.(jpg|png)$/;

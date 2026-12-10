@@ -4,7 +4,57 @@ const result = document.querySelector('#hasil-daftar');
 const localPreview = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const liveServer = ['http://127.0.0.1:5500', 'http://localhost:5500'].includes(location.origin);
 const localServer = 'http://127.0.0.1:52104';
+const photoInput = registration.elements.foto;
+const photoPreview = registration.querySelector('.registration-preview');
+const photoStatus = document.querySelector('#status-foto');
+const imageTools = import(new URL('perkecil-gambar.js', document.currentScript.src)).catch(() => null);
+const maxPhotoBytes = 2 * 1024 * 1024;
+const maxThumbBytes = 200 * 1024;
 let requestId;
+let preparedPhoto = null;
+
+// Shrink the photo before sending. Re-encoding also removes the location saved by a phone camera.
+async function preparePhoto(file) {
+  const tools = await imageTools;
+  // Without the helper the original photo is sent, still within the 2 MB limit.
+  if (!tools) return { photo: file, thumbnail: null, formatBytes: bytes => Math.ceil(bytes / 1024) + ' KB' };
+  const { shrinkImage, formatBytes } = tools;
+  const photo = await shrinkImage(file, 1600, { reencode: true });
+  const small = await shrinkImage(file, 320, { reencode: true });
+  return { photo, thumbnail: small !== file && small.size <= maxThumbBytes ? small : null, formatBytes };
+}
+
+photoInput.addEventListener('change', () => {
+  photoInput.setCustomValidity('');
+  URL.revokeObjectURL(photoPreview.src);
+  photoPreview.hidden = true;
+  photoStatus.textContent = '';
+  const file = photoInput.files[0];
+  if (!file) return (preparedPhoto = null);
+  if (!['image/jpeg', 'image/png'].includes(file.type)) {
+    preparedPhoto = null;
+    photoInput.setCustomValidity('Pilih foto berformat JPG atau PNG.');
+    photoStatus.textContent = 'Format foto harus JPG atau PNG.';
+    return;
+  }
+  photoStatus.textContent = 'Menyiapkan foto…';
+  const current = preparedPhoto = preparePhoto(file);
+  current.then(({ photo, formatBytes }) => {
+    if (preparedPhoto !== current) return;
+    if (photo.size > maxPhotoBytes) {
+      photoInput.setCustomValidity('Foto terlalu besar. Pilih foto lain.');
+      photoStatus.textContent = 'Foto ' + formatBytes(photo.size) + ' masih melebihi batas 2 MB. Pilih foto lain.';
+      return;
+    }
+    photoPreview.src = URL.createObjectURL(photo);
+    photoPreview.alt = 'Pratinjau foto ' + file.name;
+    photoPreview.hidden = false;
+    photoStatus.textContent = photo === file ? 'Foto siap dikirim (' + formatBytes(photo.size) + ').'
+      : 'Foto siap dikirim, dikecilkan dari ' + formatBytes(file.size) + ' menjadi ' + formatBytes(photo.size) + '.';
+  }, () => {
+    if (preparedPhoto === current) photoStatus.textContent = 'Foto belum bisa dibaca. Coba pilih foto lain.';
+  });
+});
 
 function showLocalRegistration() {
   const link = document.createElement('a');
@@ -37,12 +87,18 @@ registration.addEventListener('submit', async event => {
   submitRegistration.disabled = true;
   result.textContent = 'Menyimpan pendaftaran…';
   try {
+    if (!preparedPhoto) throw new Error('Pilih foto produk atau komoditas terlebih dahulu.');
+    const { photo, thumbnail } = await preparedPhoto;
+    if (photo.size > maxPhotoBytes) {
+      photoInput.focus();
+      throw new Error('Foto melebihi batas 2 MB. Pilih foto lain.');
+    }
     requestId ??= crypto.randomUUID();
-    const response = await fetch(registration.action, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...Object.fromEntries(new FormData(registration)), requestId })
-    });
+    const body = new FormData(registration);
+    body.set('foto', photo, photo.name);
+    if (thumbnail) body.set('foto_kecil', thumbnail, 'kecil.jpg');
+    body.set('requestId', requestId);
+    const response = await fetch(registration.action, { method: 'POST', body });
     if ([404, 405].includes(response.status)) {
       if (localPreview && !liveServer) return showLocalRegistration();
       throw new Error('Layanan pendaftaran belum tersedia di alamat ini. Hubungi pengelola program.');
@@ -51,7 +107,12 @@ registration.addEventListener('submit', async event => {
       registration.elements.whatsapp.focus();
       throw new Error('Periksa nomor WhatsApp Anda. Contoh nomor Indonesia 0812 3456 7890. Untuk nomor luar negeri, awali dengan + dan kode negara.');
     }
-    if (!response.ok) throw new Error(response.status === 400 ? 'Periksa kembali isian formulir.' : 'Server belum dapat menyimpan pendaftaran. Silakan coba lagi.');
+    if ([413, 415].includes(response.status)) {
+      photoInput.focus();
+      throw new Error(response.status === 413 ? 'Foto melebihi batas 2 MB. Pilih foto lain.' : 'Format foto harus JPG atau PNG. Pilih foto lain.');
+    }
+    if (response.status === 429) throw new Error('Terlalu banyak pendaftaran dari jaringan ini. Silakan coba lagi sekitar 10 menit lagi.');
+    if (!response.ok) throw new Error(response.status === 400 ? 'Periksa kembali isian formulir, termasuk foto produk atau komoditas.' : 'Server belum dapat menyimpan pendaftaran. Silakan coba lagi.');
     const receipt = await response.json();
     registration.hidden = true;
     result.textContent = 'Pendaftaran ' + receipt.program + ' 2027 Anda sudah diterima. Simpan nomor bukti ' + receipt.nomor + '.';

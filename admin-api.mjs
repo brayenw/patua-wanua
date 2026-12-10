@@ -6,7 +6,7 @@ import { validNewPassword } from './dist/js/aturan-sandi.js';
 import { maxMediaBytes, maxImageBytes, maxVideoBytes, mediaTypes, uploadedProfileImage } from './dist/js/foto-berita.js';
 import { workbookPendaftar } from './ekspor-pendaftar.mjs';
 
-function mediaExtension(bytes) {
+export function mediaExtension(bytes) {
   if (bytes.length > 12 && bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') return 'png';
   if (bytes.length > 3 && bytes.subarray(0, 3).toString('hex') === 'ffd8ff') return 'jpg';
   if (bytes.length >= 16 && bytes.toString('ascii',4,8) === 'ftyp' &&
@@ -116,10 +116,28 @@ export function createContentStore(store, regions, origin) {
       } else return send(405, {});
       return send(200, {});
     }
-    if (!await signedIn(req)) return send(401, {});
+    // A photo link opened from Excel goes through the login page when the session has ended.
+    const photo = /^\/api\/admin\/pendaftaran\/foto\/((?:PATUA|WANUA)-2027-[0-9A-F]{16})$/.exec(path);
+    if (!await signedIn(req)) {
+      if (photo && req.method === 'GET') return res.writeHead(302, { Location:'/login-admin.html', 'Cache-Control':'no-store' }).end();
+      return send(401, {});
+    }
+    if (photo) {
+      if (req.method !== 'GET') return send(405, {});
+      const small = new URL(req.url,'http://localhost').searchParams.get('ukuran') === 'kecil';
+      const saved = await store.registrationPhoto(photo[1], small);
+      if (!saved) return send(404, {});
+      const ext = saved.path.endsWith('.png') ? 'png' : 'jpg';
+      return res.writeHead(200, {
+        'Content-Type':mediaTypes[ext],
+        'Content-Disposition':'inline; filename="Foto-' + photo[1] + '.' + ext + '"',
+        'Cache-Control':'private, max-age=3600'
+      }).end(saved.data);
+    }
     if (path === '/api/admin/pendaftaran/excel') {
       if (req.method !== 'GET') return send(405, {});
-      const file = await workbookPendaftar(await store.allRegistrations());
+      const site = origin || 'http://' + req.headers.host;
+      const file = await workbookPendaftar(await store.allRegistrations(), site);
       return res.writeHead(200, {
         'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition':'attachment; filename="Pendaftar-PATUA-WANUA-2027.xlsx"',

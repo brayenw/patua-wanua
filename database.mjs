@@ -58,6 +58,8 @@ export async function makeTables(db, temporary = false) {
     ${table} registrations (request_id text PRIMARY KEY, receipt text UNIQUE NOT NULL, program text NOT NULL,
       nama text NOT NULL, email text NOT NULL, wilayah text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS whatsapp text;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS foto text;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS foto_kecil text;
     ${table} media (path text PRIMARY KEY, data bytea NOT NULL);
     ALTER TABLE media ALTER COLUMN data SET STORAGE EXTERNAL;
     ${table} admin_account (singleton boolean PRIMARY KEY CHECK (singleton), username text UNIQUE NOT NULL, salt bytea NOT NULL, hash bytea NOT NULL);
@@ -119,7 +121,8 @@ export async function openStore(test = false) {
     }
   }
   const one = async (sql,args) => (await db.query(sql,args)).rows[0];
-  const registrationColumns = 'SELECT receipt AS nomor, program, nama, email, whatsapp, wilayah, created_at AS waktu FROM registrations';
+  const registrationColumns = `SELECT receipt AS nomor, program, nama, email, whatsapp, wilayah, created_at AS waktu,
+    foto IS NOT NULL AS ada_foto, foto_kecil IS NOT NULL AS ada_foto_kecil FROM registrations`;
   // Update the old demo invitation only if its original wording is still in use.
   const info = await one("SELECT revision,content FROM site_content WHERE section='informasi'");
   const invitation = defaults.informasi.find(card => card.url === '#daftar');
@@ -156,10 +159,23 @@ export async function openStore(test = false) {
     adminAccount: () => one('SELECT username,salt,hash FROM admin_account WHERE singleton'),
     recoveryAccount: digest => one('SELECT username,salt FROM admin_account WHERE singleton AND recovery_digest=$1 AND recovery_until > now()', [digest]),
     replaceAccount: (...args) => replaceAdminAccount(db,...args),
-    async register(id,receipt,program,nama,email,wilayah,whatsapp) {
-      await db.query('INSERT INTO registrations(request_id,receipt,program,nama,email,wilayah,whatsapp) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(request_id) DO NOTHING',[id,receipt,program,nama,email,wilayah,whatsapp]);
+    // photo and thumbnail are {path, bytes}; thumbnail may be null.
+    // The files are stored only with a new registration. A resent form keeps the first receipt.
+    async register(id,receipt,program,nama,email,wilayah,whatsapp,photo,thumbnail) {
+      await db.query(`WITH saved AS (
+          INSERT INTO registrations(request_id,receipt,program,nama,email,wilayah,whatsapp,foto,foto_kecil)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$10) ON CONFLICT(request_id) DO NOTHING RETURNING 1
+        ), files AS (
+          INSERT INTO media(path,data)
+          SELECT file.path,file.bytes FROM (VALUES ($8::text,$9::bytea),($10::text,$11::bytea)) AS file(path,bytes) CROSS JOIN saved
+          WHERE file.path IS NOT NULL ON CONFLICT (path) DO NOTHING
+        ) SELECT 1`,
+        [id,receipt,program,nama,email,wilayah,whatsapp,photo?.path ?? null,photo?.bytes ?? null,thumbnail?.path ?? null,thumbnail?.bytes ?? null]);
       return one('SELECT receipt AS nomor,program FROM registrations WHERE request_id=$1',[id]);
     },
+    registrationPhoto: (receipt, small) => one(`SELECT media.path, media.data FROM registrations
+      JOIN media ON media.path = CASE WHEN $2 THEN coalesce(registrations.foto_kecil, registrations.foto) ELSE registrations.foto END
+      WHERE registrations.receipt=$1`,[receipt,small]),
     async registrations(after) {
       const {rows} = await db.query(`${registrationColumns} WHERE $1::text IS NULL OR (created_at, receipt) < (
           SELECT created_at, receipt FROM registrations WHERE receipt=$1
@@ -167,7 +183,11 @@ export async function openStore(test = false) {
       const pendaftar = rows.slice(0,25);
       return {pendaftar, berikutnya:rows.length > 25 ? pendaftar.at(-1).nomor : null};
     },
-    allRegistrations: async () => (await db.query(registrationColumns + ' ORDER BY created_at DESC, receipt DESC')).rows,
+    // The Excel file embeds the small photo of each registration.
+    allRegistrations: async () => (await db.query(`SELECT r.receipt AS nomor, r.program, r.nama, r.email, r.whatsapp, r.wilayah,
+      r.created_at AS waktu, r.foto IS NOT NULL AS ada_foto, m.data AS gambar_kecil
+      FROM registrations r LEFT JOIN media m ON m.path = r.foto_kecil
+      ORDER BY r.created_at DESC, r.receipt DESC`)).rows,
     size: async path => (await one('SELECT octet_length(data) AS size FROM media WHERE path=$1',[path]))?.size,
     bytes: async (path,start,length) => (await one('SELECT substring(data FROM $2::integer FOR $3::integer) AS bytes FROM media WHERE path=$1',[path,start+1,length]))?.bytes
   };

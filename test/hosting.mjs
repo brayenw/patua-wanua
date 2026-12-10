@@ -97,7 +97,23 @@ try {
   }
   const state = JSON.parse((await request('/api/admin','GET',null,auth)).body);
   const record = {requestId:randomUUID(), program:'PATUA', nama:'Uji', email:'uji@example.org', whatsapp:'+6281234567890', wilayah:state.regions[0]};
-  const register = () => request('/api/pendaftaran-2027','POST',record);
+  async function register() {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(record)) form.set(name, value);
+    form.set('foto', new Blob([Buffer.from('ffd8ffc00011080040005003012200021101031101ffd9','hex')], {type:'image/jpeg'}), 'produk.jpg');
+    const encoded = new Response(form);
+    const body = Buffer.from(await encoded.arrayBuffer());
+    return new Promise((resolve,reject) => {
+      const headers = {Host:new URL(origin).host, Origin:origin, 'Content-Type':encoded.headers.get('content-type'), 'Content-Length':body.length};
+      const req = http.request({hostname:'127.0.0.1',port,path:'/api/pendaftaran-2027',method:'POST',headers,timeout:12000}, res => {
+        const chunks = [];
+        res.on('data', chunk => chunks.push(chunk));
+        res.on('end', () => resolve({status:res.statusCode, body:Buffer.concat(chunks)}));
+      });
+      req.on('error',reject);
+      req.end(body);
+    });
+  }
   const receipt = JSON.parse((await register()).body).nomor;
   assert.match(receipt,/^PATUA-2027-/);
   state.informasi.data[0].title = 'Berita uji hosting';

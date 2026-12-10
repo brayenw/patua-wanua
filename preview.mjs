@@ -1,11 +1,12 @@
 import http from 'node:http';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from './database.mjs';
-import { createContentStore } from './admin-api.mjs';
+import { createContentStore, mediaExtension } from './admin-api.mjs';
+import { maxImageBytes, maxThumbBytes } from './dist/js/foto-berita.js';
 import { renderContent } from './konten.mjs';
 import { hosted, hostingOrigin, allowedRequest } from './hosting.mjs';
 
@@ -35,6 +36,32 @@ function fromLiveServer(req) {
     && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
 }
 
+// Each public registration can store a photo, so limit how often one address sends.
+const registrationWindow = 10 * 60_000;
+const registrationLimit = 20;
+const recentRegistrations = new Map();
+setInterval(() => {
+  for (const [address, entry] of recentRegistrations) if (entry.resetAt <= Date.now()) recentRegistrations.delete(address);
+}, registrationWindow).unref();
+function tooManyRegistrations(req) {
+  if (!hosted) return false;
+  // The hosting proxy adds the visitor address as the last forwarded entry.
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').map(part => part.trim()).filter(Boolean);
+  const address = forwarded.at(-1) || req.socket.remoteAddress;
+  let entry = recentRegistrations.get(address);
+  if (!entry || entry.resetAt <= Date.now()) recentRegistrations.set(address, entry = { count: 0, resetAt: Date.now() + registrationWindow });
+  return ++entry.count > registrationLimit;
+}
+
+async function readPhoto(file, maxBytes) {
+  if (!(file instanceof File) || !file.size) return { error: 400 };
+  if (file.size > maxBytes) return { error: 413 };
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const ext = mediaExtension(bytes);
+  if (ext !== 'jpg' && ext !== 'png') return { error: 415 };
+  return { path: '/foto-pendaftar/' + createHash('sha256').update(bytes).digest('hex') + '.' + ext, bytes };
+}
+
 async function register(req, res) {
   const previewOrigin = fromLiveServer(req);
   if (previewOrigin) {
@@ -48,26 +75,36 @@ async function register(req, res) {
     }
   }
   if (req.method !== 'POST') return res.writeHead(405).end();
-  if (req.headers['content-type']?.split(';')[0] !== 'application/json') return res.writeHead(415).end();
+  const type = req.headers['content-type'] || '';
+  if (type.split(';')[0] !== 'multipart/form-data') return res.writeHead(415).end();
   if (!previewOrigin && !allowedRequest(req,origin)) return res.writeHead(403).end();
+  const limit = maxImageBytes + maxThumbBytes + 16_384;
+  if (Number(req.headers['content-length']) > limit) return res.writeHead(413).end();
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req) {
     bytes += chunk.length;
-    if (bytes > 4096) return res.writeHead(413).end();
+    if (bytes > limit) return res.writeHead(413).end();
     chunks.push(chunk);
   }
-  let data;
-  try { data = JSON.parse(Buffer.concat(chunks).toString()); }
+  let form;
+  try { form = await new Response(Buffer.concat(chunks), { headers: { 'Content-Type': type } }).formData(); }
   catch { return res.writeHead(400).end(); }
-  const { requestId, program, wilayah } = data ?? {};
-  const nama = typeof data?.nama === 'string' ? data.nama.trim() : '';
-  const email = typeof data?.email === 'string' ? data.email.trim() : '';
+  const text = name => { const value = form.get(name); return typeof value === 'string' ? value : ''; };
+  const requestId = text('requestId'), program = text('program'), wilayah = text('wilayah');
+  const nama = text('nama').trim();
+  const email = text('email').trim();
   if (!/^[a-f0-9-]{36}$/i.test(requestId) || !['PATUA','WANUA'].includes(program) || !regions.has(wilayah) ||
       !nama || nama.length > 120 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.writeHead(400).end();
-  const whatsapp = normalizeWhatsApp(data.whatsapp);
+  const whatsapp = normalizeWhatsApp(text('whatsapp'));
   if (!whatsapp) return res.writeHead(422).end();
-  const receipt = await store.register(requestId, program + '-2027-' + randomBytes(8).toString('hex').toUpperCase(), program, nama, email, wilayah, whatsapp);
+  const photo = await readPhoto(form.get('foto'), maxImageBytes);
+  if (photo.error) return res.writeHead(photo.error).end();
+  // The small copy is optional: an older browser may not be able to make one.
+  const thumbnail = form.has('foto_kecil') ? await readPhoto(form.get('foto_kecil'), maxThumbBytes) : null;
+  if (thumbnail?.error) return res.writeHead(thumbnail.error).end();
+  if (tooManyRegistrations(req)) return res.writeHead(429, { 'Retry-After': '600' }).end();
+  const receipt = await store.register(requestId, program + '-2027-' + randomBytes(8).toString('hex').toUpperCase(), program, nama, email, wilayah, whatsapp, photo, thumbnail);
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(receipt));
 }
 

@@ -105,9 +105,9 @@ Setelah restore, hubungkan layanan web ke database hasil pemindahan melalui `DAT
 
 ## Pendaftaran peserta
 
-Di **Dashboard → Pendaftar**, pilih **Unduh Excel** untuk mengunduh seluruh pendaftaran PATUA dan WANUA, termasuk halaman sebelumnya. File berisi nomor bukti, program, nama, email, WhatsApp, wilayah, dan waktu pendaftaran dalam WITA. Nomor WhatsApp disimpan sebagai teks di Excel.
+Di **Dashboard → Pendaftar**, pilih **Unduh Excel** untuk mengunduh seluruh pendaftaran PATUA dan WANUA, termasuk halaman sebelumnya. File berisi nomor bukti, program, nama, email, WhatsApp, wilayah, waktu pendaftaran dalam WITA, foto kecil produk atau komoditas, dan tautan **Lihat foto** ke foto ukuran penuh. Tautan itu hanya terbuka setelah masuk dashboard. Nomor WhatsApp disimpan sebagai teks di Excel.
 
-Di beranda, pilih **Daftar**, isi formulir, lalu simpan nomor bukti. Setiap pengiriman menyimpan program, nama, email, nomor WhatsApp, kabupaten atau kota, nomor bukti, dan waktu pendaftaran di tabel PostgreSQL `registrations`. Kolom `whatsapp` menyimpan nomor dengan kode negara. Admin dapat melihatnya di **Dashboard → Pendaftar**. Untuk pendaftaran lama yang belum memiliki nomor, dashboard menampilkan **Belum tercatat**.
+Di beranda, pilih **Daftar**, isi formulir, lalu simpan nomor bukti. Setiap pengiriman menyimpan program, nama, email, nomor WhatsApp, kabupaten atau kota, foto produk atau komoditas, nomor bukti, dan waktu pendaftaran di tabel PostgreSQL `registrations`. Kolom `whatsapp` menyimpan nomor dengan kode negara. Foto wajib berformat JPG atau PNG. Browser mengecilkannya ke sisi terpanjang 1600 piksel (maksimal 2 MB) dan membuang data lokasi kamera. Isi foto disimpan di tabel `media` dengan jalur `/foto-pendaftar/`, sedangkan kolom `foto` dan `foto_kecil` menyimpan jalurnya. Foto ini tidak dapat dibuka publik; hanya admin yang sudah masuk yang dapat melihatnya. Di hosting, satu alamat jaringan dapat mengirim paling banyak 20 pendaftaran per 10 menit. Admin dapat melihatnya di **Dashboard → Pendaftar**. Untuk pendaftaran lama yang belum memiliki nomor, dashboard menampilkan **Belum tercatat**.
 
 ## Penggunaan lokal di Windows
 
@@ -142,7 +142,7 @@ Untuk mengelola database dengan pgAdmin, jalankan `npm.cmd run db:start` dari te
 | Tabel | Isi |
 | --- | --- |
 | `site_content` | Konten dan revisi setiap bagian, termasuk data PATUA/WANUA per wilayah |
-| `registrations` | Pendaftaran beserta nomor bukti dan waktu pendaftaran |
+| `registrations` | Pendaftaran beserta nomor bukti, waktu pendaftaran, dan jalur foto produk atau komoditas |
 | `media` | Isi asli foto, logo, video, dan peta beserta jalur berkas |
 | `admin_account` | Nama pengguna dashboard, salt, dan hash scrypt |
 

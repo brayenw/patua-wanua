@@ -29,6 +29,16 @@ a:focus-visible { outline: 3px solid #b15b2d; outline-offset: 5px; }
 .registration input, .registration select { min-width: 0; padding: .65rem; font: inherit; border: 1px solid #819788; border-radius: .35rem; background: white; }
 .registration button { grid-column: 1 / -1; justify-self: start; font: inherit; cursor: pointer; }
 .registration[hidden] { display: none; }
+.registration-photo { grid-column: 1 / -1; display: grid; gap: .35rem; }
+.registration-photo > label { font-weight: 700; }
+.registration-hint { color: var(--muted); font-size: .9rem; }
+.registration-hint:empty { display: none; }
+.registration-photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.registration-photo input { flex: 1 1 16rem; min-width: 0; padding: .55rem; border: 1px dashed #819788; border-radius: .35rem; background: #f7faf5; font: inherit; cursor: pointer; }
+.registration-photo input::file-selector-button { margin-right: .75rem; padding: .45rem .8rem; border: 0; border-radius: .3rem; background: var(--green); color: white; font: inherit; font-weight: 700; cursor: pointer; }
+.registration-photo input:focus-visible { outline: 3px solid #b15b2d; outline-offset: 2px; }
+.registration-preview { width: 5.5rem; height: 5.5rem; object-fit: cover; border: 1px solid #cbd7ce; border-radius: .45rem; }
+.registration-preview[hidden] { display: none; }
 #hasil-daftar:not(:empty) { padding: 1rem; margin-top: .75rem; background: #e8efcf; border-radius: .5rem; }
 
 .hero {
