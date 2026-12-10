@@ -48,10 +48,21 @@
             <button type="button" id="unduh-pendaftar">Unduh Excel</button>
           </div>
         </div>
-        <p class="hint">Klik foto untuk melihat ukuran penuh. File Excel memuat foto kecil tiap pendaftar dan tautan "Lihat foto" yang membuka foto ukuran penuh (perlu masuk dashboard).</p>
+        <p class="hint">Klik foto untuk melihat ukuran penuh. Tombol Hapus menghapus data dan foto pendaftar secara permanen. File Excel memuat foto kecil tiap pendaftar dan tautan "Lihat foto" yang membuka foto ukuran penuh (perlu masuk dashboard).</p>
         <p id="status-pendaftar" role="status"></p>
         <ul id="daftar-pendaftar"></ul>
         <button type="button" id="lanjut-pendaftar" hidden>Lihat pendaftar sebelumnya</button>
+        <dialog id="konfirmasi-hapus" class="confirm-dialog" aria-labelledby="judul-hapus" aria-describedby="isi-hapus">
+          <form method="dialog">
+            <h3 id="judul-hapus">Hapus pendaftar?</h3>
+            <p id="isi-hapus"><strong id="nama-hapus"></strong><br><span id="nomor-hapus"></span></p>
+            <p>Data pendaftaran dan fotonya akan dihapus permanen dan tidak bisa dikembalikan. Unduh Excel terlebih dahulu jika masih membutuhkan arsipnya.</p>
+            <div class="confirm-actions">
+              <button value="batal" autofocus>Batal</button>
+              <button value="hapus" class="danger">Hapus permanen</button>
+            </div>
+          </form>
+        </dialog>
       </section>
     </div>
     <p id="status" role="status" aria-live="polite">Memuat dashboard…</p>

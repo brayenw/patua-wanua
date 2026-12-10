@@ -158,11 +158,21 @@ td { width: 20%; }
 .pendaftar-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 #daftar-pendaftar li { display: grid; gap: .15rem; padding: .8rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 #daftar-pendaftar small { color: var(--muted); }
+.hapus-pendaftar { justify-self: start; margin-top: .45rem; padding: .35rem .8rem; border-color: #c9a59c; color: #8a3326; font-size: .88rem; font-weight: 650; }
+.hapus-pendaftar:hover:not(:disabled) { background: #fbeeea; }
+.confirm-dialog { width: min(26rem, calc(100vw - 2rem)); padding: 1.4rem; border: 1px solid var(--line); border-radius: .6rem; color: #193a2a; box-shadow: 0 1rem 2.5rem #14291a33; }
+.confirm-dialog::backdrop { background: #10241a73; }
+.confirm-dialog h3 { margin: 0 0 .6rem; font-size: 1.3rem; }
+.confirm-dialog p { margin: 0 0 .75rem; color: var(--muted); overflow-wrap: anywhere; }
+.confirm-dialog strong { color: #193a2a; }
+.confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+.confirm-dialog .danger { background: #9b3424; border-color: #9b3424; color: white; }
+.confirm-dialog .danger:hover { background: #7d2a1d; }
 #pendaftaran .hint { margin: 0 0 .5rem; color: var(--muted); font-size: .9rem; }
 #daftar-pendaftar li.ada-foto { grid-template-columns: 5.5rem minmax(0, 1fr); column-gap: .9rem; }
 #daftar-pendaftar li.ada-foto > :not(.foto-pendaftar) { grid-column: 2; }
 .foto-pendaftar { grid-column: 1; grid-row: 1 / span 5; align-self: start; display: block; border-radius: .45rem; }
-.foto-pendaftar img { display: block; width: 5.5rem; height: 5.5rem; object-fit: cover; border: 1px solid var(--line); border-radius: .45rem; background: #eef2ec; }
+.foto-pendaftar img { display: block; width: 5.5rem; height: 5.5rem; object-fit: cover; border: 1px solid var(--line); border-radius: .45rem; background: #eef2ec; overflow: hidden; font-size: .7rem; line-height: 1.2; }
 .foto-pendaftar:focus-visible { outline: 3px solid #b15b2d; outline-offset: 2px; }
 @media (max-width: 40rem) {
   .dashboard-page .bar, .dashboard-page main { width: calc(100% - 1.5rem); }

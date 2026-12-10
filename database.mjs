@@ -173,6 +173,20 @@ export async function openStore(test = false) {
         [id,receipt,program,nama,email,wilayah,whatsapp,photo?.path ?? null,photo?.bytes ?? null,thumbnail?.path ?? null,thumbnail?.bytes ?? null]);
       return one('SELECT receipt AS nomor,program FROM registrations WHERE request_id=$1',[id]);
     },
+    // Removes a registration and its photos. A photo file shared with another registration is kept.
+    async deleteRegistration(receipt) {
+      const {rows:[result]} = await db.query(`WITH gone AS (
+          DELETE FROM registrations WHERE receipt=$1 RETURNING foto, foto_kecil
+        ), paths AS (
+          SELECT path FROM gone CROSS JOIN LATERAL unnest(ARRAY[gone.foto, gone.foto_kecil]) AS path
+          WHERE path LIKE '/foto-pendaftar/%'
+        ), files AS (
+          DELETE FROM media WHERE path IN (SELECT path FROM paths) AND NOT EXISTS (
+            SELECT 1 FROM registrations other WHERE other.receipt <> $1 AND media.path IN (other.foto, other.foto_kecil)
+          )
+        ) SELECT count(*)::integer AS deleted FROM gone`,[receipt]);
+      return result.deleted > 0;
+    },
     registrationPhoto: (receipt, small) => one(`SELECT media.path, media.data FROM registrations
       JOIN media ON media.path = CASE WHEN $2 THEN coalesce(registrations.foto_kecil, registrations.foto) ELSE registrations.foto END
       WHERE registrations.receipt=$1`,[receipt,small]),

@@ -97,10 +97,11 @@ try {
   }
   const state = JSON.parse((await request('/api/admin','GET',null,auth)).body);
   const record = {requestId:randomUUID(), program:'PATUA', nama:'Uji', email:'uji@example.org', whatsapp:'+6281234567890', wilayah:state.regions[0]};
-  async function register() {
+  const firstPhoto = Buffer.from('ffd8ffc00011080040005003012200021101031101ffd9','hex');
+  async function register(fields = record, photo = firstPhoto) {
     const form = new FormData();
-    for (const [name, value] of Object.entries(record)) form.set(name, value);
-    form.set('foto', new Blob([Buffer.from('ffd8ffc00011080040005003012200021101031101ffd9','hex')], {type:'image/jpeg'}), 'produk.jpg');
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    form.set('foto', new Blob([photo], {type:'image/jpeg'}), 'produk.jpg');
     const encoded = new Response(form);
     const body = Buffer.from(await encoded.arrayBuffer());
     return new Promise((resolve,reject) => {
@@ -145,7 +146,18 @@ try {
   assert.equal((await request('/api/admin/recovery','POST',reset)).status,200);
   assert.equal((await request('/api/admin/recovery','POST',reset)).status,401);
   credentials.password = reset.newPassword;
-  assert.equal((await login()).status,200);
+  const relogin = await login();
+  assert.equal(relogin.status,200);
+  // Deleting a registration also removes its own photo from the media table.
+  const photoCount = async () => Number((await db.query(`SELECT count(*) FROM ${schema}.media WHERE path LIKE '/foto-pendaftar/%'`)).rows[0].count);
+  assert.equal(await photoCount(),1);
+  const otherPhoto = Buffer.concat([firstPhoto.subarray(0,-2), Buffer.from('00ffd9','hex')]);
+  const other = JSON.parse((await register({...record, requestId:randomUUID()}, otherPhoto)).body).nomor;
+  assert.equal(await photoCount(),2);
+  const adminAuth = {Cookie:relogin.headers['set-cookie'][0].split(';')[0]};
+  assert.equal((await request('/api/admin/pendaftaran/' + other,'DELETE',null,adminAuth)).status,204);
+  assert.equal(await photoCount(),1);
+  assert.equal((await db.query(`SELECT count(*) FROM ${schema}.registrations`)).rows[0].count,'1');
   console.log('OK: startup produksi, health check, dashboard, media, pendaftaran, persistensi setelah restart, dan pemulihan akun.');
 } finally {
   if (server && server.exitCode === null && server.signalCode === null) {

@@ -49,10 +49,10 @@ try {
     REVOKE CREATE ON SCHEMA public FROM PUBLIC;
     GRANT USAGE ON SCHEMA public TO patua_app;
     GRANT SELECT ON media,site_content,admin_account TO patua_app;
-    GRANT INSERT ON media TO patua_app;
+    GRANT INSERT,DELETE ON media TO patua_app;
     GRANT UPDATE(username,salt,hash,recovery_digest,recovery_until) ON admin_account TO patua_app;
     GRANT UPDATE(revision,content) ON site_content TO patua_app;
-    GRANT INSERT,SELECT ON registrations TO patua_app;
+    GRANT INSERT,SELECT,DELETE ON registrations TO patua_app;
   `);
   const {rows} = await db.query(`SELECT (SELECT count(*) FROM registrations) AS pendaftaran,
     (SELECT count(*) FROM site_content) AS bagian, (SELECT count(*) FROM media) AS aset,

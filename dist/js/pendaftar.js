@@ -6,6 +6,42 @@ const formatDate = new Intl.DateTimeFormat('id-ID', {
   timeZone:'Asia/Makassar', dateStyle:'medium', timeStyle:'short'
 });
 let nextReceipt = null;
+const confirmDialog = document.querySelector('#konfirmasi-hapus');
+
+function shownCount() {
+  message.textContent = list.childElementCount
+    ? 'Menampilkan ' + list.childElementCount + ' pendaftar, mulai dari yang terbaru.'
+    : 'Belum ada pendaftaran yang masuk.';
+}
+
+function confirmDelete(item, record, button) {
+  confirmDialog.querySelector('#nama-hapus').textContent = record.nama;
+  confirmDialog.querySelector('#nomor-hapus').textContent = 'Nomor bukti ' + record.nomor;
+  confirmDialog.returnValue = '';
+  confirmDialog.addEventListener('close', async () => {
+    if (confirmDialog.returnValue !== 'hapus') return button.focus();
+    button.disabled = true;
+    button.textContent = 'Menghapus…';
+    try {
+      const response = await fetch('/api/admin/pendaftaran/' + encodeURIComponent(record.nomor), { method: 'DELETE' });
+      if (response.status === 401) return location.replace('/login-admin.html');
+      // 404: already removed, for example from another tab.
+      if (!response.ok && response.status !== 404) throw Error();
+      // Keep focus in the list: move it to the next registration, or to the status message.
+      const next = item.nextElementSibling || item.previousElementSibling;
+      item.remove();
+      shownCount();
+      message.textContent = record.nama + ' (' + record.nomor + ') sudah dihapus. ' + message.textContent;
+      (next?.querySelector('.hapus-pendaftar') || refresh).focus();
+    } catch {
+      button.disabled = false;
+      button.textContent = 'Hapus';
+      message.textContent = 'Pendaftar belum berhasil dihapus. Periksa koneksi lalu coba lagi.';
+      button.focus();
+    }
+  }, { once: true });
+  confirmDialog.showModal();
+}
 
 function registrationRow(record) {
   const item = document.createElement('li');
@@ -19,7 +55,14 @@ function registrationRow(record) {
   program.textContent = [record.program, record.wilayah].filter(Boolean).join(' · ');
   const receipt = document.createElement('small');
   receipt.textContent = 'Nomor bukti ' + record.nomor + ' · ' + formatDate.format(new Date(record.waktu)) + ' WITA';
-  item.append(name,email,whatsapp,program,receipt);
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'hapus-pendaftar';
+  remove.textContent = 'Hapus';
+  remove.setAttribute('aria-label', 'Hapus pendaftar ' + record.nama + ', nomor bukti ' + record.nomor);
+  remove.addEventListener('click', () => confirmDelete(item, record, remove));
+  item.dataset.nomor = record.nomor;
+  item.append(name,email,whatsapp,program,receipt,remove);
   if (record.ada_foto) {
     const photoUrl = '/api/admin/pendaftaran/foto/' + encodeURIComponent(record.nomor);
     const link = document.createElement('a');
@@ -54,15 +97,14 @@ export async function loadRegistrations(after = null) {
     else list.replaceChildren(...items);
     nextReceipt = berikutnya;
     more.hidden = !nextReceipt;
-    message.textContent = list.childElementCount
-      ? 'Menampilkan ' + list.childElementCount + ' pendaftar, mulai dari yang terbaru.'
-      : 'Belum ada pendaftaran yang masuk.';
+    shownCount();
   } catch { message.textContent = 'Daftar belum bisa dimuat. Periksa koneksi lalu coba lagi.'; }
   finally { refresh.disabled = more.disabled = false; }
 }
 
 refresh.addEventListener('click', () => loadRegistrations());
-more.addEventListener('click', () => loadRegistrations(nextReceipt));
+// Continue after the last registration still shown. The saved marker may have been deleted.
+more.addEventListener('click', () => loadRegistrations(list.lastElementChild?.dataset.nomor ?? null));
 
 const download = document.querySelector('#unduh-pendaftar');
 download.addEventListener('click', async () => {

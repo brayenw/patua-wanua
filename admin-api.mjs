@@ -134,6 +134,11 @@ export function createContentStore(store, regions, origin) {
         'Cache-Control':'private, max-age=3600'
       }).end(saved.data);
     }
+    const single = /^\/api\/admin\/pendaftaran\/((?:PATUA|WANUA)-2027-[0-9A-F]{16})$/.exec(path);
+    if (single) {
+      if (req.method !== 'DELETE') return send(405, {});
+      return await store.deleteRegistration(single[1]) ? res.writeHead(204, {'Cache-Control':'no-store'}).end() : send(404, {});
+    }
     if (path === '/api/admin/pendaftaran/excel') {
       if (req.method !== 'GET') return send(405, {});
       const site = origin || 'http://' + req.headers.host;
