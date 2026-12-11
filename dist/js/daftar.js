@@ -82,7 +82,10 @@ async function enableRegistration() {
 }
 
 const uploadTimeout = 120_000;
-const timeoutMessage = 'Pengiriman terlalu lama, kemungkinan karena koneksi internet lambat. Isian Anda tetap tersedia. Klik Kirim pendaftaran lagi; pendaftaran tidak akan tercatat dua kali.';
+// The photo either never finished uploading (slow connection) or reached the server,
+// which then did not answer (server busy). Each case gets its own advice.
+const slowUploadMessage = 'Foto belum selesai terkirim karena koneksi internet lambat. Isian Anda tetap tersedia. Coba pindah ke jaringan yang lebih stabil, lalu klik Kirim pendaftaran lagi; pendaftaran tidak akan tercatat dua kali.';
+const slowServerMessage = 'Foto sudah terkirim, tetapi server belum memberi jawaban. Isian Anda tetap tersedia. Tunggu beberapa menit, lalu klik Kirim pendaftaran lagi; pendaftaran tidak akan tercatat dua kali.';
 
 // XMLHttpRequest reports upload progress, so a slow connection shows how far the photo is.
 function sendRegistration(url, body) {
@@ -91,6 +94,7 @@ function sendRegistration(url, body) {
     request.open('POST', url);
     request.timeout = uploadTimeout;
     let shown = -1;
+    let uploaded = false;
     request.upload.addEventListener('progress', event => {
       if (!event.lengthComputable) return;
       // Update in steps of 25 % so screen readers are not flooded.
@@ -99,14 +103,17 @@ function sendRegistration(url, body) {
       shown = step;
       result.textContent = 'Mengunggah foto dan data… ' + step * 25 + '%';
     });
-    request.upload.addEventListener('load', () => { result.textContent = 'Foto terkirim. Menyimpan pendaftaran…'; });
+    request.upload.addEventListener('load', () => {
+      uploaded = true;
+      result.textContent = 'Foto terkirim. Menyimpan pendaftaran…';
+    });
     request.addEventListener('load', () => resolve({
       status: request.status,
       ok: request.status >= 200 && request.status < 300,
       json: async () => JSON.parse(request.responseText)
     }));
     request.addEventListener('error', () => reject(new TypeError('Koneksi terputus')));
-    request.addEventListener('timeout', () => reject(new Error(timeoutMessage)));
+    request.addEventListener('timeout', () => reject(new Error(uploaded ? slowServerMessage : slowUploadMessage)));
     request.send(body);
   });
 }
