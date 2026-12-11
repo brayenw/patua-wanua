@@ -9,6 +9,7 @@ import { createContentStore, mediaExtension } from './admin-api.mjs';
 import { maxImageBytes, maxThumbBytes } from './dist/js/foto-berita.js';
 import { renderContent } from './konten.mjs';
 import { hosted, hostingOrigin, allowedRequest } from './hosting.mjs';
+import { addVersions, etagOf, matchesEtag, readStatic, sendBody } from './berkas-statis.mjs';
 
 const publicDir = fileURLToPath(new URL('./dist', import.meta.url));
 const origin = hosted ? hostingOrigin() : null;
@@ -18,6 +19,8 @@ const geoPath = '/data/sulawesi-utara.geojson';
 // is not updated by a deploy, so it would show an outdated set of regions.
 const geo = await readFile(new URL('./dist' + geoPath, import.meta.url));
 const regions = new Set(JSON.parse(geo).features.map(f => f.properties.label));
+const geoEtag = etagOf(geo);
+const geoCompressed = new Map();
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.geojson': 'application/geo+json', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4' };
 const content = createContentStore(store, regions, origin);
 mime['.svg'] = 'image/svg+xml';
@@ -135,26 +138,35 @@ const server = http.createServer(async (req, res) => {
     const type = mime[extname(file)];
     if (!type || !file.startsWith(publicDir + sep)) return res.writeHead(404).end();
     if (file === resolve(publicDir, 'index.html')) {
-      const html = renderContent(await readFile(file, 'utf8'), {
+      const html = await addVersions(renderContent((await readStatic(file)).body.toString('utf8'), {
         informasi: (await content.read('informasi')).data, profil: (await content.read('profil')).data
-      });
-      return res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(req.method === 'HEAD' ? undefined : html);
+      }), publicDir);
+      // The page changes with the dashboard, so the browser checks it on every visit.
+      return await sendBody(req, res, { type, body: html, etag: etagOf(html), cacheControl: 'no-cache' });
     }
     const dataset = /^\/data\/(patua|wanua)\.json$/.exec(path);
     if (dataset) {
-      const data = (await content.read('peta')).data[dataset[1]];
+      const data = JSON.stringify((await content.read('peta')).data[dataset[1]]);
       // The map on Live Server reads the counts saved from the dashboard.
-      if (fromLiveServer(req)) res.setHeader('Access-Control-Allow-Origin', req.headers.origin).setHeader('Vary', 'Origin');
-      return res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' })
-        .end(req.method === 'HEAD' ? undefined : JSON.stringify(data));
+      const headers = fromLiveServer(req) ? { 'Access-Control-Allow-Origin': req.headers.origin, Vary: 'Origin' } : {};
+      return await sendBody(req, res, { type, body: data, etag: etagOf(data), cacheControl: 'no-cache', headers });
+    }
+    if (path === geoPath && !req.headers.range) {
+      return await sendBody(req, res, { type, body: geo, etag: geoEtag, cacheControl: 'public, max-age=86400', compressed: geoCompressed });
     }
     if (path.startsWith('/video/') || path.startsWith('/gambar/') || path.startsWith('/media-informasi/') || path.startsWith('/media-profil/') || path === geoPath) {
       const size = path === geoPath ? geo.length : await store.size(path);
       if (size === undefined) return res.writeHead(404).end();
+      // Uploaded media are named after their content and never change. The default images
+      // and video are copied into the database once, so a day in the browser is safe.
+      const uploaded = path.startsWith('/media-');
+      const cacheControl = uploaded ? 'public, max-age=31536000, immutable' : 'public, max-age=86400';
+      const etag = '"' + createHash('sha256').update(path + ':' + size).digest('base64url').slice(0, 22) + '"';
+      if (matchesEtag(req, etag)) return res.writeHead(304, { ETag: etag, 'Cache-Control': cacheControl }).end();
       const range = req.headers.range;
       let start = 0;
       let end = size - 1;
-      const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes' };
+      const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': cacheControl, ETag: etag };
       if (range) {
         const parts = /^bytes=(\d*)-(\d*)$/.exec(range);
         if (!parts || !(parts[1] || parts[2])) return res.writeHead(416, { 'Content-Range': 'bytes */' + size }).end();
@@ -177,8 +189,13 @@ const server = http.createServer(async (req, res) => {
       stream.on('error', err => res.destroy(err)).pipe(res);
       return;
     }
-    const contents = await readFile(file);
-    res.writeHead(200, { 'Content-Type': type }).end(req.method === 'HEAD' ? undefined : contents);
+    const entry = await readStatic(file);
+    // A link with the current ?v= can be kept for a year: a changed file gets a new link.
+    // Libraries in vendor do not change between deploys. Other files are checked each visit.
+    const version = new URL(req.url, 'http://localhost').searchParams.get('v');
+    const cacheControl = version && version === entry.etag.slice(1, 11) ? 'public, max-age=31536000, immutable'
+      : path.startsWith('/vendor/') ? 'public, max-age=604800' : 'no-cache';
+    await sendBody(req, res, { type, body: entry.body, etag: entry.etag, cacheControl, compressed: entry.compressed });
   } catch (err) {
     if (res.headersSent) return res.destroy();
     if (err.code !== 'ENOENT') console.error('Permintaan gagal:',err.code || err.name);

@@ -18,8 +18,10 @@ for (const event of ['play', 'waiting', 'seeking', 'stalled', 'seeked']) video.a
 for (const event of ['playing', 'canplay', 'pause', 'ended', 'error', 'abort', 'emptied']) video.addEventListener(event, clearBuffer);
 let pageLoaded = document.readyState === 'complete';
 let inView = !('IntersectionObserver' in window);
+// On a slow mobile connection the poster image stays, so the page content loads first.
+const slowConnection = () => navigator.connection?.saveData || ['slow-2g', '2g', '3g'].includes(navigator.connection?.effectiveType);
 function updatePlayback() {
-  if (pageLoaded && inView && !document.hidden && !motion.matches && !navigator.connection?.saveData) play();
+  if (pageLoaded && inView && !document.hidden && !motion.matches && !slowConnection()) play();
   else video.pause();
 }
 if (!pageLoaded) window.addEventListener('load', () => {
