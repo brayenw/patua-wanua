@@ -19,7 +19,7 @@ async function preparePhoto(file) {
   // Without the helper the original photo is sent, still within the 2 MB limit.
   if (!tools) return { photo: file, thumbnail: null, formatBytes: bytes => Math.ceil(bytes / 1024) + ' KB' };
   const { shrinkImage, formatBytes } = tools;
-  const photo = await shrinkImage(file, 1600, { reencode: true });
+  const photo = await shrinkImage(file, 1280, { reencode: true });
   const small = await shrinkImage(file, 320, { reencode: true });
   return { photo, thumbnail: small !== file && small.size <= maxThumbBytes ? small : null, formatBytes };
 }
@@ -81,11 +81,41 @@ async function enableRegistration() {
   submitRegistration.disabled = false;
 }
 
+const uploadTimeout = 120_000;
+const timeoutMessage = 'Pengiriman terlalu lama, kemungkinan karena koneksi internet lambat. Isian Anda tetap tersedia. Klik Kirim pendaftaran lagi; pendaftaran tidak akan tercatat dua kali.';
+
+// XMLHttpRequest reports upload progress, so a slow connection shows how far the photo is.
+function sendRegistration(url, body) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', url);
+    request.timeout = uploadTimeout;
+    let shown = -1;
+    request.upload.addEventListener('progress', event => {
+      if (!event.lengthComputable) return;
+      // Update in steps of 25 % so screen readers are not flooded.
+      const step = Math.min(3, Math.floor(event.loaded / event.total * 4));
+      if (step === shown) return;
+      shown = step;
+      result.textContent = 'Mengunggah foto dan data… ' + step * 25 + '%';
+    });
+    request.upload.addEventListener('load', () => { result.textContent = 'Foto terkirim. Menyimpan pendaftaran…'; });
+    request.addEventListener('load', () => resolve({
+      status: request.status,
+      ok: request.status >= 200 && request.status < 300,
+      json: async () => JSON.parse(request.responseText)
+    }));
+    request.addEventListener('error', () => reject(new TypeError('Koneksi terputus')));
+    request.addEventListener('timeout', () => reject(new Error(timeoutMessage)));
+    request.send(body);
+  });
+}
+
 registration.addEventListener('submit', async event => {
   event.preventDefault();
   if (submitRegistration.disabled) return;
   submitRegistration.disabled = true;
-  result.textContent = 'Menyimpan pendaftaran…';
+  result.textContent = 'Menyiapkan foto…';
   try {
     if (!preparedPhoto) throw new Error('Pilih foto produk atau komoditas terlebih dahulu.');
     const { photo, thumbnail } = await preparedPhoto;
@@ -98,7 +128,8 @@ registration.addEventListener('submit', async event => {
     body.set('foto', photo, photo.name);
     if (thumbnail) body.set('foto_kecil', thumbnail, 'kecil.jpg');
     body.set('requestId', requestId);
-    const response = await fetch(registration.action, { method: 'POST', body });
+    result.textContent = 'Mengunggah foto dan data… 0%';
+    const response = await sendRegistration(registration.action, body);
     if ([404, 405].includes(response.status)) {
       if (localPreview && !liveServer) return showLocalRegistration();
       throw new Error('Layanan pendaftaran belum tersedia di alamat ini. Hubungi pengelola program.');
@@ -121,7 +152,7 @@ registration.addEventListener('submit', async event => {
     if (error instanceof TypeError && liveServer) {
       result.textContent = 'Server pendaftaran lokal belum dapat dihubungi. Jalankan npm.cmd start di folder patua-wanua, lalu klik Kirim pendaftaran lagi. Isian Anda tetap tersedia.';
     } else {
-      result.textContent = error instanceof TypeError ? 'Server belum dapat dihubungi. Silakan coba lagi.' : error.message;
+      result.textContent = error instanceof TypeError ? 'Koneksi ke server terputus. Isian Anda tetap tersedia; klik Kirim pendaftaran lagi.' : error.message;
     }
     submitRegistration.disabled = false;
   }

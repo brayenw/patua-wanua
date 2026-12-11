@@ -83,6 +83,7 @@ async function register(req, res) {
   if (!previewOrigin && !allowedRequest(req,origin)) return res.writeHead(403).end();
   const limit = maxImageBytes + maxThumbBytes + 16_384;
   if (Number(req.headers['content-length']) > limit) return res.writeHead(413).end();
+  const started = Date.now();
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req) {
@@ -107,7 +108,13 @@ async function register(req, res) {
   const thumbnail = form.has('foto_kecil') ? await readPhoto(form.get('foto_kecil'), maxThumbBytes) : null;
   if (thumbnail?.error) return res.writeHead(thumbnail.error).end();
   if (tooManyRegistrations(req)) return res.writeHead(429, { 'Retry-After': '600' }).end();
+  const received = Date.now();
   const receipt = await store.register(requestId, program + '-2027-' + randomBytes(8).toString('hex').toUpperCase(), program, nama, email, wilayah, whatsapp, photo, thumbnail);
+  // Shown in the hosting log, to tell a slow upload from a slow database.
+  const saved = Date.now();
+  if (saved - started > 5000) {
+    console.warn(`Pendaftaran lambat: unggahan ${received - started} ms, simpan database ${saved - received} ms, ukuran ${Math.round(bytes / 1024)} KB`);
+  }
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(receipt));
 }
 
