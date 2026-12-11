@@ -145,7 +145,8 @@ export function createContentStore(store, regions, origin) {
       return res.writeHead(200, {
         'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition':'attachment; filename="Pendaftar-PATUA-WANUA-2027.xlsx"',
-        'Cache-Control':'private, no-store'
+        'Cache-Control':'private, no-store',
+        'Content-Length':file.byteLength
       }).end(file);
     }
     if (path === '/api/admin/pendaftaran') {

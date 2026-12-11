@@ -114,7 +114,20 @@ download.addEventListener('click', async () => {
     const response = await fetch('/api/admin/pendaftaran/excel');
     if (response.status === 401) return location.replace('/login-admin.html');
     if (!response.ok) throw Error();
-    const url = URL.createObjectURL(await response.blob());
+    // The file holds every photo, so it can be large. Show how much has arrived.
+    const total = Number(response.headers.get('Content-Length')) || 0;
+    const megabytes = bytes => (bytes / 1048576).toFixed(1).replace('.', ',');
+    const parts = [];
+    let received = 0;
+    let shown = '';
+    const reader = response.body.getReader();
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      parts.push(chunk.value);
+      received += chunk.value.length;
+      const label = total ? `Mengunduh Excel… ${Math.floor(received / total * 100)}%` : `Mengunduh Excel… ${megabytes(received)} MB`;
+      if (label !== shown) download.textContent = shown = label;
+    }
+    const url = URL.createObjectURL(new Blob(parts, { type: response.headers.get('Content-Type') || '' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'Pendaftar-PATUA-WANUA-2027.xlsx';
