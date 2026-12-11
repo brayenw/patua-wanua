@@ -7,53 +7,35 @@ const localServer = 'http://127.0.0.1:52104';
 const photoInput = registration.elements.foto;
 const photoPreview = registration.querySelector('.registration-preview');
 const photoStatus = document.querySelector('#status-foto');
-const imageTools = import(new URL('perkecil-gambar.js', document.currentScript.src)).catch(() => null);
 const maxPhotoBytes = 2 * 1024 * 1024;
-const maxThumbBytes = 200 * 1024;
+const tooLargeMessage = 'Tolong unggah foto dengan ukuran maksimal 2 MB.';
 let requestId;
-let preparedPhoto = null;
 
-// Shrink the photo before sending. Re-encoding also removes the location saved by a phone camera.
-async function preparePhoto(file) {
-  const tools = await imageTools;
-  // Without the helper the original photo is sent, still within the 2 MB limit.
-  if (!tools) return { photo: file, thumbnail: null, formatBytes: bytes => Math.ceil(bytes / 1024) + ' KB' };
-  const { shrinkImage, formatBytes } = tools;
-  const photo = await shrinkImage(file, 1280, { reencode: true });
-  const small = await shrinkImage(file, 320, { reencode: true });
-  return { photo, thumbnail: small !== file && small.size <= maxThumbBytes ? small : null, formatBytes };
-}
+const formatBytes = bytes => bytes < 1024 * 1024 ? Math.ceil(bytes / 1024) + ' KB'
+  : (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB';
 
+// The photo is sent as chosen. A photo over the limit is refused here, before anything is uploaded.
 photoInput.addEventListener('change', () => {
   photoInput.setCustomValidity('');
   URL.revokeObjectURL(photoPreview.src);
   photoPreview.hidden = true;
   photoStatus.textContent = '';
   const file = photoInput.files[0];
-  if (!file) return (preparedPhoto = null);
+  if (!file) return;
   if (!['image/jpeg', 'image/png'].includes(file.type)) {
-    preparedPhoto = null;
     photoInput.setCustomValidity('Pilih foto berformat JPG atau PNG.');
     photoStatus.textContent = 'Format foto harus JPG atau PNG.';
     return;
   }
-  photoStatus.textContent = 'Menyiapkan foto…';
-  const current = preparedPhoto = preparePhoto(file);
-  current.then(({ photo, formatBytes }) => {
-    if (preparedPhoto !== current) return;
-    if (photo.size > maxPhotoBytes) {
-      photoInput.setCustomValidity('Foto terlalu besar. Pilih foto lain.');
-      photoStatus.textContent = 'Foto ' + formatBytes(photo.size) + ' masih melebihi batas 2 MB. Pilih foto lain.';
-      return;
-    }
-    photoPreview.src = URL.createObjectURL(photo);
-    photoPreview.alt = 'Pratinjau foto ' + file.name;
-    photoPreview.hidden = false;
-    photoStatus.textContent = photo === file ? 'Foto siap dikirim (' + formatBytes(photo.size) + ').'
-      : 'Foto siap dikirim, dikecilkan dari ' + formatBytes(file.size) + ' menjadi ' + formatBytes(photo.size) + '.';
-  }, () => {
-    if (preparedPhoto === current) photoStatus.textContent = 'Foto belum bisa dibaca. Coba pilih foto lain.';
-  });
+  if (file.size > maxPhotoBytes) {
+    photoInput.setCustomValidity(tooLargeMessage);
+    photoStatus.textContent = 'Ukuran foto ' + formatBytes(file.size) + ' melebihi batas. ' + tooLargeMessage;
+    return;
+  }
+  photoPreview.src = URL.createObjectURL(file);
+  photoPreview.alt = 'Pratinjau foto ' + file.name;
+  photoPreview.hidden = false;
+  photoStatus.textContent = 'Foto siap dikirim (' + formatBytes(file.size) + ').';
 });
 
 function showLocalRegistration() {
@@ -122,18 +104,15 @@ registration.addEventListener('submit', async event => {
   event.preventDefault();
   if (submitRegistration.disabled) return;
   submitRegistration.disabled = true;
-  result.textContent = 'Menyiapkan foto…';
   try {
-    if (!preparedPhoto) throw new Error('Pilih foto produk atau komoditas terlebih dahulu.');
-    const { photo, thumbnail } = await preparedPhoto;
+    const photo = photoInput.files[0];
+    if (!photo) throw new Error('Pilih foto produk atau komoditas terlebih dahulu.');
     if (photo.size > maxPhotoBytes) {
       photoInput.focus();
-      throw new Error('Foto melebihi batas 2 MB. Pilih foto lain.');
+      throw new Error(tooLargeMessage);
     }
     requestId ??= crypto.randomUUID();
     const body = new FormData(registration);
-    body.set('foto', photo, photo.name);
-    if (thumbnail) body.set('foto_kecil', thumbnail, 'kecil.jpg');
     body.set('requestId', requestId);
     result.textContent = 'Mengunggah foto dan data… 0%';
     const response = await sendRegistration(registration.action, body);
@@ -147,7 +126,7 @@ registration.addEventListener('submit', async event => {
     }
     if ([413, 415].includes(response.status)) {
       photoInput.focus();
-      throw new Error(response.status === 413 ? 'Foto melebihi batas 2 MB. Pilih foto lain.' : 'Format foto harus JPG atau PNG. Pilih foto lain.');
+      throw new Error(response.status === 413 ? tooLargeMessage : 'Format foto harus JPG atau PNG. Pilih foto lain.');
     }
     if (response.status === 429) throw new Error('Terlalu banyak pendaftaran dari jaringan ini. Silakan coba lagi sekitar 10 menit lagi.');
     if (!response.ok) throw new Error(response.status === 400 ? 'Periksa kembali isian formulir, termasuk foto produk atau komoditas.' : 'Server belum dapat menyimpan pendaftaran. Silakan coba lagi.');
