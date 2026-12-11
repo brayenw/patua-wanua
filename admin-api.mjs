@@ -141,8 +141,7 @@ export function createContentStore(store, regions, origin) {
     }
     if (path === '/api/admin/pendaftaran/excel') {
       if (req.method !== 'GET') return send(405, {});
-      const site = origin || 'http://' + req.headers.host;
-      const file = await workbookPendaftar(await store.allRegistrations(), site);
+      const file = await workbookPendaftar(await store.allRegistrations());
       return res.writeHead(200, {
         'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition':'attachment; filename="Pendaftar-PATUA-WANUA-2027.xlsx"',

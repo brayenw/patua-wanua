@@ -20,9 +20,10 @@ function imageSize(bytes) {
   return null;
 }
 
-const photoBox = { width: 112, height: 84 };
+// Size of the photo in its cell. The picture keeps its full resolution, so it can be enlarged in Excel.
+const photoBox = { width: 200, height: 150 };
 
-export async function workbookPendaftar(records, site) {
+export async function workbookPendaftar(records) {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet('Pendaftar 2027', {views:[{state:'frozen', ySplit:1}]});
   sheet.columns = [
@@ -33,39 +34,30 @@ export async function workbookPendaftar(records, site) {
     {header:'Nomor WhatsApp', key:'whatsapp', width:22, style:{numFmt:'@'}},
     {header:'Kabupaten atau kota', key:'wilayah', width:43},
     {header:'Waktu pendaftaran (WITA)', key:'waktu', width:29, style:{numFmt:'dd/mm/yyyy hh:mm:ss'}},
-    {header:'Foto produk/komoditas', key:'foto', width:18},
-    {header:'Foto ukuran penuh', key:'tautan', width:20}
+    {header:'Foto produk/komoditas', key:'foto', width:30}
   ];
   for (const record of records) {
     // Excel stores a date without a time zone. WITA is UTC+08:00.
     const waktu = new Date(record.waktu.getTime() + 8 * 60 * 60 * 1000);
-    const {gambar_kecil: thumbnail, ada_foto: hasPhoto, ...fields} = record;
+    const {gambar: photo, ada_foto: hasPhoto, ...fields} = record;
     const row = sheet.addRow({...fields, waktu});
-    if (!hasPhoto) {
-      row.getCell('foto').value = 'Tidak ada foto';
-      continue;
-    }
-    const link = site + '/api/admin/pendaftaran/foto/' + record.nomor;
-    row.getCell('tautan').value = {text:'Lihat foto', hyperlink:link};
-    row.getCell('tautan').font = {color:{argb:'FF0563C1'}, underline:true};
-    const size = thumbnail && imageSize(thumbnail);
+    const size = hasPhoto && photo && imageSize(photo);
     if (!size?.width || !size.height) {
-      row.getCell('foto').value = {text:'Buka foto', hyperlink:link};
+      row.getCell('foto').value = hasPhoto ? 'Foto tidak terbaca' : 'Tidak ada foto';
       continue;
     }
-    // Fit the picture inside the cell and keep its proportions.
+    // Fit the picture inside the cell and keep its proportions. Excel row height is in points (3/4 pixel).
     const scale = Math.min(photoBox.width / size.width, photoBox.height / size.height);
-    row.height = 68;
-    const image = book.addImage({buffer:thumbnail, extension:size.type});
+    row.height = (photoBox.height + 10) * 0.75;
+    const image = book.addImage({buffer:photo, extension:size.type});
     sheet.addImage(image, {
-      tl:{col:7.08, row:row.number - 1 + 0.06},
+      tl:{col:7.03, row:row.number - 1 + 0.03},
       ext:{width:Math.round(size.width * scale), height:Math.round(size.height * scale)},
-      editAs:'oneCell',
-      hyperlinks:{hyperlink:link, tooltip:'Buka foto ukuran penuh'}
+      editAs:'oneCell'
     });
   }
   sheet.eachRow((row, number) => { if (number > 1) row.alignment = {vertical:'middle'}; });
-  sheet.autoFilter = 'A1:I1';
+  sheet.autoFilter = 'A1:H1';
   const header = sheet.getRow(1);
   header.height = 23;
   header.font = {bold:true, color:{argb:'FFFFFFFF'}};

@@ -125,16 +125,17 @@ const lastPage = await readRegistrations('?setelah=' + encodeURIComponent(firstP
 assert.deepEqual(lastPage,{pendaftar:saved,berikutnya:null});
 const sheet = await exportSheet();
 assert.equal(sheet.rowCount,27);
-assert.deepEqual(sheet.getRow(1).values.slice(1),['Nomor bukti','Program','Nama lengkap','Email','Nomor WhatsApp','Kabupaten atau kota','Waktu pendaftaran (WITA)','Foto produk/komoditas','Foto ukuran penuh']);
+assert.deepEqual(sheet.getRow(1).values.slice(1),['Nomor bukti','Program','Nama lengkap','Email','Nomor WhatsApp','Kabupaten atau kota','Waktu pendaftaran (WITA)','Foto produk/komoditas']);
 assert.deepEqual(sheet.getRow(27).values.slice(1,7),[receipt,'PATUA',saved[0].nama,saved[0].email,saved[0].whatsapp,saved[0].wilayah]);
 assert.equal(sheet.getCell('G27').value.getTime(),Date.parse(saved[0].waktu)+8*3600_000);
-assert.deepEqual(sheet.getCell('I27').value,{text:'Lihat foto',hyperlink:photoUrl});
-// One small picture per registration, placed in column H of its own row.
+// The full photo is embedded in column H of its own row, so Excel shows it without a login.
 const pictures = sheet.getImages();
 assert.equal(pictures.length,26);
 const lastPicture = pictures.find(picture => picture.range.tl.nativeRow === 26);
 assert.equal(lastPicture.range.tl.nativeCol,7);
-assert.deepEqual(lastPicture.range.ext,{width:105,height:84});
+assert.deepEqual(lastPicture.range.ext,{width:188,height:150});
+assert.deepEqual(sheet.workbook.getImage(Number(lastPicture.imageId)).buffer,jpeg);
+assert.equal(sheet.getCell('I27').value,null);
 // Deleting one registration. Every test registration shares one photo file, so it stays for the others.
 const removed = firstPage.pendaftar[0].nomor;
 const removeUrl = listUrl + '/' + removed;

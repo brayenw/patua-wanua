@@ -197,10 +197,10 @@ export async function openStore(test = false) {
       const pendaftar = rows.slice(0,25);
       return {pendaftar, berikutnya:rows.length > 25 ? pendaftar.at(-1).nomor : null};
     },
-    // The Excel file embeds the small photo of each registration.
+    // The Excel file embeds the full photo of each registration, so it opens without a login.
     allRegistrations: async () => (await db.query(`SELECT r.receipt AS nomor, r.program, r.nama, r.email, r.whatsapp, r.wilayah,
-      r.created_at AS waktu, r.foto IS NOT NULL AS ada_foto, m.data AS gambar_kecil
-      FROM registrations r LEFT JOIN media m ON m.path = r.foto_kecil
+      r.created_at AS waktu, r.foto IS NOT NULL AS ada_foto, m.data AS gambar
+      FROM registrations r LEFT JOIN media m ON m.path = r.foto
       ORDER BY r.created_at DESC, r.receipt DESC`)).rows,
     size: async path => (await one('SELECT octet_length(data) AS size FROM media WHERE path=$1',[path]))?.size,
     bytes: async (path,start,length) => (await one('SELECT substring(data FROM $2::integer FOR $3::integer) AS bytes FROM media WHERE path=$1',[path,start+1,length]))?.bytes
