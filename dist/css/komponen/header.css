@@ -74,3 +74,27 @@
   .header nav a:active, .header-menu summary:active { scale: .95; }
   .header-links a:active { background-color: #e0eadb; }
 }
+
+/* Language switch: the active language is filled. */
+.language-toggle { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.6rem; padding: .3rem .45rem; border: 1px solid #9fbcd0; border-radius: .4rem; background: #ffffffa6; color: var(--ink); font: 700 .78rem/1 var(--sans, inherit); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.language-toggle[hidden] { display: none; }
+.language-toggle svg { width: 1.05rem; height: 1.05rem; flex: none; }
+.language-option { padding: .3rem .32rem; border-radius: .25rem; color: #46564b; letter-spacing: .03em; }
+.language-toggle[data-language="id"] [data-option="id"], .language-toggle[data-language="en"] [data-option="en"] { background: var(--green); color: white; }
+.language-toggle:hover { background: #ffffff; }
+.language-toggle:focus-visible { outline: 3px solid #b15b2d; outline-offset: 2px; }
+@media (max-width: 30rem) {
+  /* Small phones: only the active language shows, so the header stays on one line. */
+  .language-toggle { min-width: 2.6rem; justify-content: center; padding: .25rem; }
+  .language-toggle svg { display: none; }
+  .language-toggle[data-language="id"] [data-option="en"], .language-toggle[data-language="en"] [data-option="id"] { display: none; }
+  .language-option { padding: .3rem .32rem; }
+  /* Tighter spacing so logos, menu, language and register fit on one line. */
+  .bar { gap: .5rem; }
+  .header-menu summary { padding: .45rem .55rem .45rem 2rem; }
+  .header-menu summary::before, .header-menu summary::after { left: .62rem; }
+}
+@media (max-width: 24rem) {
+  /* Very narrow phones: the menu button shows only its icon. The word stays for screen readers. */
+  .header-menu summary { width: 2.6rem; padding: 0; font-size: 0; }
+}
