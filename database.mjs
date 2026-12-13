@@ -114,7 +114,8 @@ export async function openStore(test = false) {
   } else {
     // A stuck database answers with an error after a while, so visitors are not left waiting
     // and the hosting log shows what happened.
-    db = new pg.Pool({...options, statement_timeout:30000, query_timeout:35000, lock_timeout:10000, idle_in_transaction_session_timeout:30000});
+    // connectionTimeoutMillis: a request that waits for a free connection also gives up.
+    db = new pg.Pool({...options, connectionTimeoutMillis:15000, statement_timeout:30000, query_timeout:35000, lock_timeout:10000, idle_in_transaction_session_timeout:30000});
     db.on('error', err => console.error('Koneksi PostgreSQL terputus:',err.code || err.name));
     try { await db.query('SELECT 1'); } catch (err) {
       if (hosted || err.code !== 'ECONNREFUSED') throw err;

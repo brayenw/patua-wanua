@@ -394,11 +394,21 @@ async function request(section = '', payload, files = []) {
     for (const [key, file] of files) parts.append(key, file);
     body = parts;
   }
-  const response = await fetch('/api/admin' + (section ? '/' + section : ''), {
-    method: payload ? 'PUT' : 'GET',
-    headers: typeof body === 'string' ? { 'Content-Type': 'application/json' } : {},
-    body
-  });
+  let response;
+  try {
+    response = await fetch('/api/admin' + (section ? '/' + section : ''), {
+      method: payload ? 'PUT' : 'GET',
+      headers: typeof body === 'string' ? { 'Content-Type': 'application/json' } : {},
+      body,
+      // Without a limit the status would stay on "Menyimpan…" forever when the server hangs.
+      signal: AbortSignal.timeout(90_000)
+    });
+  } catch (error) {
+    if (error.name !== 'TimeoutError') throw Error('Koneksi ke server terputus. Periksa internet, lalu coba simpan lagi.');
+    throw Error(payload
+      ? 'Server tidak menjawab dalam 90 detik. Muat ulang halaman untuk memeriksa apakah perubahan sudah tersimpan; jika belum, isi ulang lalu simpan lagi.'
+      : 'Server tidak menjawab dalam 90 detik. Muat ulang halaman beberapa menit lagi.');
+  }
   if (response.status === 401) {
     if (!section) location.replace('login-admin.html');
     throw Error('Sesi berakhir. Salin perubahan yang belum disimpan, lalu muat ulang untuk masuk kembali.');
