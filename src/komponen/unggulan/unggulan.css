@@ -22,3 +22,19 @@
   #unggulan { max-width: 68rem; }
   .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.profile-card-readable { cursor: pointer; transition: transform .2s ease, box-shadow .2s ease; }
+.profile-card-readable:hover { transform: translateY(-3px); box-shadow: 0 .6rem 1.4rem #18291f1f; }
+.profile-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.profile-card-readable:hover .profile-open { text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .15em; }
+.profile-open:focus-visible { outline: 3px solid #b15b2d; outline-offset: 3px; border-radius: .2rem; }
+.profile-dialog article { --accent: #44724d; }
+.profile-dialog article[data-program="WANUA"] { --accent: #34677b; background: #eef8fc; }
+.profile-dialog .info-dialog-media { aspect-ratio: 2.15; max-height: 50dvh; }
+.profile-dialog .profile-body { gap: 1.1rem; font-size: clamp(1.05rem, 1.8vw, 1.2rem); line-height: 1.6; }
+.profile-dialog .profile-identity { gap: 1.2rem; }
+.profile-dialog .profile-logo { width: clamp(4rem, 9vw, 5.5rem); height: clamp(4rem, 9vw, 5.5rem); }
+.profile-dialog .profile-program { color: var(--accent); font-size: .85rem; }
+.profile-dialog .profile-region { font-size: 1.05rem; }
+.profile-dialog .profile-description { max-width: 65ch; }
+.profile-dialog .profile-contact { margin-top: .4rem; padding-top: 1rem; }
+@media (prefers-reduced-motion: reduce) { .profile-card-readable { transition: none; } .profile-card-readable:hover { transform: none; } }
