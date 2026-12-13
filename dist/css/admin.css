@@ -168,6 +168,16 @@ td { width: 20%; }
 .confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 .confirm-dialog .danger { background: #9b3424; border-color: #9b3424; color: white; }
 .confirm-dialog .danger:hover { background: #7d2a1d; }
+.photo-dialog { width: min(52rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.2rem; border: 1px solid var(--line); border-radius: .6rem; color: #193a2a; box-shadow: 0 1rem 2.5rem #14291a33; }
+.photo-dialog::backdrop { background: #10241ab3; }
+.photo-dialog h3 { margin: 0; font-size: 1.2rem; overflow-wrap: anywhere; }
+.photo-dialog > form > p { margin: .2rem 0 .8rem; color: var(--muted); font-size: .9rem; }
+.photo-frame { display: grid; place-items: center; min-height: 12rem; border-radius: .45rem; background: #eef2ec; }
+.photo-frame img { display: block; max-width: 100%; max-height: calc(100dvh - 13rem); object-fit: contain; border-radius: .45rem; }
+.photo-frame p { margin: 0; padding: 1rem; color: var(--muted); text-align: center; }
+.photo-frame img:not([hidden]) + p:empty { display: none; }
+.photo-dialog .confirm-actions { align-items: center; }
+.photo-dialog .confirm-actions a { margin-right: auto; color: #1c5a3a; font-weight: 600; }
 #pendaftaran .hint { margin: 0 0 .5rem; color: var(--muted); font-size: .9rem; }
 #daftar-pendaftar li.ada-foto { grid-template-columns: 5.5rem minmax(0, 1fr); column-gap: .9rem; }
 #daftar-pendaftar li.ada-foto > :not(.foto-pendaftar) { grid-column: 2; }

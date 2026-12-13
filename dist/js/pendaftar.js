@@ -43,6 +43,36 @@ function confirmDelete(item, record, button) {
   confirmDialog.showModal();
 }
 
+const photoDialog = document.querySelector('#lihat-foto');
+const photoImage = photoDialog.querySelector('#gambar-foto');
+const photoStatus = photoDialog.querySelector('#status-foto');
+
+// Show the full photo inside the dashboard. A new tab stays blank while the server is slow,
+// here the admin sees that it is loading and gets a message if it fails.
+function showPhoto(record, url, opener) {
+  photoDialog.querySelector('#judul-foto').textContent = record.nama;
+  photoDialog.querySelector('#nomor-foto').textContent = 'Nomor bukti ' + record.nomor;
+  photoDialog.querySelector('#tab-foto').href = url;
+  photoImage.hidden = true;
+  photoImage.alt = 'Foto produk atau komoditas ' + record.nama;
+  photoStatus.textContent = 'Memuat foto…';
+  const loaded = () => { photoImage.hidden = false; photoStatus.textContent = ''; };
+  const failed = () => {
+    photoImage.hidden = true;
+    photoStatus.textContent = 'Foto belum bisa dimuat. Periksa koneksi, lalu tutup dan klik fotonya lagi.';
+  };
+  photoImage.onload = loaded;
+  photoImage.onerror = failed;
+  photoImage.src = url;
+  if (photoImage.complete && photoImage.naturalWidth) loaded();
+  photoDialog.addEventListener('close', () => {
+    photoImage.onload = photoImage.onerror = null;
+    photoImage.removeAttribute('src');
+    opener.focus();
+  }, { once: true });
+  photoDialog.showModal();
+}
+
 function registrationRow(record) {
   const item = document.createElement('li');
   const name = document.createElement('strong');
@@ -75,6 +105,12 @@ function registrationRow(record) {
     image.alt = 'Foto produk atau komoditas ' + record.nama + ', buka ukuran penuh';
     image.loading = 'lazy';
     link.append(image);
+    // A plain click opens the photo here. Ctrl-click or the middle button still opens a new tab.
+    link.addEventListener('click', event => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      showPhoto(record, photoUrl, link);
+    });
     item.classList.add('ada-foto');
     item.prepend(link);
   }
