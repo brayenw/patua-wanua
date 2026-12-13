@@ -48,3 +48,17 @@
   /* Two rows of two cards: four show at once. */
   .profile-slider { grid-template-rows: repeat(2, auto); grid-template-columns: none; grid-auto-columns: calc((100% - 1.15rem) / 2); }
 }
+@media (min-width: 60rem) {
+  /* Wide screens: four compact cards in one row, so all four fit on the screen together.
+     The full text is in the large board that opens on click. */
+  .profile-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+  .profile-slider { grid-template-rows: none; grid-template-columns: none; grid-auto-columns: calc((100% - 3rem) / 4); }
+  .profile-grid .profile-body { gap: .55rem; padding: .8rem .85rem .85rem; font-size: .92rem; line-height: 1.45; }
+  .profile-grid .profile-identity { gap: .6rem; }
+  .profile-grid .profile-logo { width: 2.5rem; height: 2.5rem; border-radius: .45rem; }
+  .profile-grid .profile-card h3 { font-size: 1.2rem; }
+  .profile-grid .profile-program { font-size: .7rem; }
+  .profile-grid .profile-region { font-size: .85rem; }
+  .profile-grid .profile-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .profile-grid .profile-contact { padding-top: .6rem; font-size: .82rem; }
+}
