@@ -26,7 +26,73 @@ profileReset.addEventListener('click', () => {
   profileSearch.focus();
 });
 document.querySelector('#pencarian-profil').hidden = false;
+
+// With more than four profiles the list becomes a row that slides left and right.
+// On wide screens two rows of two cards show at once; on phones one card at a time.
+const slideLimit = 4;
+const profileList = document.querySelector('#daftar-profil');
+const slideControls = document.createElement('div');
+slideControls.className = 'info-controls profile-controls';
+slideControls.hidden = true;
+slideControls.innerHTML = `<span class="info-position"></span>
+  <button type="button" aria-label="Geser profil ke kiri" aria-controls="daftar-profil">←</button>
+  <button type="button" aria-label="Geser profil ke kanan" aria-controls="daftar-profil">→</button>`;
+const [previousProfiles, nextProfiles] = slideControls.querySelectorAll('button');
+const slidePosition = slideControls.querySelector('.info-position');
+document.querySelector('#jumlah-profil').after(slideControls);
+
+function updateSlides() {
+  const shown = profileCards.filter(card => !card.hidden);
+  const slides = shown.length > slideLimit;
+  profileList.classList.toggle('profile-slider', slides);
+  if (slides) {
+    profileList.tabIndex = 0;
+    profileList.setAttribute('aria-label', 'Daftar profil, geser ke kiri atau kanan');
+  } else {
+    profileList.removeAttribute('tabindex');
+    profileList.removeAttribute('aria-label');
+  }
+  const maxScroll = profileList.scrollWidth - profileList.clientWidth;
+  slideControls.hidden = !slides || maxScroll <= 1;
+  if (slideControls.hidden) return;
+  previousProfiles.disabled = profileList.scrollLeft <= 1;
+  nextProfiles.disabled = profileList.scrollLeft >= maxScroll - 1;
+  const bounds = profileList.getBoundingClientRect();
+  const visible = shown.filter(card => {
+    const rect = card.getBoundingClientRect();
+    return Math.min(rect.right, bounds.right) - Math.max(rect.left, bounds.left) >= rect.width / 2;
+  });
+  if (!visible.length) return;
+  const first = shown.indexOf(visible[0]) + 1;
+  const last = shown.indexOf(visible.at(-1)) + 1;
+  slidePosition.textContent = (first === last ? first : first + '–' + last) + ' dari ' + shown.length;
+}
+
+// One step is one column of cards.
+function slideProfiles(direction) {
+  const shown = profileCards.filter(card => !card.hidden);
+  const left = shown[0].getBoundingClientRect().left;
+  const next = shown.find(card => card.getBoundingClientRect().left > left + 1);
+  if (next) profileList.scrollBy({ left: direction * (next.getBoundingClientRect().left - left) });
+}
+previousProfiles.addEventListener('click', () => slideProfiles(-1));
+nextProfiles.addEventListener('click', () => slideProfiles(1));
+profileList.addEventListener('keydown', event => {
+  if (event.target !== profileList || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  slideProfiles(event.key === 'ArrowRight' ? 1 : -1);
+});
+profileList.addEventListener('scroll', updateSlides, { passive: true });
+new ResizeObserver(updateSlides).observe(profileList);
+// A new search starts at the first card.
+for (const [control, type] of [[profileSearch, 'input'], [profileProgram, 'change'], [profileReset, 'click']]) {
+  control.addEventListener(type, () => {
+    profileList.scrollLeft = 0;
+    updateSlides();
+  });
+}
 filterProfiles();
+updateSlides();
 
 // Kartu profil bisa dibuka menjadi papan informasi yang lebih besar.
 const profileGrid = document.querySelector('#daftar-profil');

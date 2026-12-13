@@ -38,3 +38,13 @@
 .profile-dialog .profile-description { max-width: 65ch; }
 .profile-dialog .profile-contact { margin-top: .4rem; padding-top: 1rem; }
 @media (prefers-reduced-motion: reduce) { .profile-card-readable { transition: none; } .profile-card-readable:hover { transform: none; } }
+/* More than four profiles: a row that slides sideways, like the information cards. */
+.profile-controls { justify-content: flex-end; margin: -.4rem 0 .8rem; }
+.profile-slider { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: min(84%, 22rem); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: .25rem; padding: .35rem .25rem .9rem; margin: -.35rem -.25rem 0; scrollbar-width: thin; scrollbar-color: #819783 transparent; }
+.profile-slider > .profile-card { scroll-snap-align: start; }
+.profile-slider:focus-visible { outline: 3px solid #b15b2d; outline-offset: 4px; border-radius: .5rem; }
+@media (prefers-reduced-motion: no-preference) { .profile-slider { scroll-behavior: smooth; } }
+@media (min-width: 48rem) {
+  /* Two rows of two cards: four show at once. */
+  .profile-slider { grid-template-rows: repeat(2, auto); grid-template-columns: none; grid-auto-columns: calc((100% - 1.15rem) / 2); }
+}
