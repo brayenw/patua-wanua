@@ -205,7 +205,8 @@ const server = http.createServer(async (req, res) => {
     await sendBody(req, res, { type, body: entry.body, etag: entry.etag, cacheControl, compressed: entry.compressed });
   } catch (err) {
     if (res.headersSent) return res.destroy();
-    if (err.code !== 'ENOENT') console.error('Permintaan gagal:',err.code || err.name);
+    // 57014 means a database query took too long, 55P03 that it waited too long for a lock.
+    if (err.code !== 'ENOENT') console.error('Permintaan gagal:', req.method, new URL(req.url, 'http://localhost').pathname, err.code || err.name, err.message);
     res.writeHead(err.code === 'ENOENT' ? 404 : 500).end();
   }
 });
