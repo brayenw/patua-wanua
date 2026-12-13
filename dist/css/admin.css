@@ -209,3 +209,17 @@ td { width: 20%; }
   .card-editor summary, .editor-heading button { transition: background-color 140ms ease; }
   .card-editor summary::after { transition: transform 140ms ease; }
 }
+.frame-open { margin-top: .2rem; font-size: .92rem; }
+.frame-dialog { width: min(56rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.2rem; border: 1px solid var(--line); border-radius: .6rem; color: #193a2a; box-shadow: 0 1rem 2.5rem #14291a33; }
+.frame-dialog::backdrop { background: #10241ab3; }
+.frame-dialog h3 { margin: 0; font-size: 1.2rem; }
+.frame-dialog > p { margin: .3rem 0 .9rem; color: var(--muted); font-size: .93rem; }
+.frame-canvas { display: block; width: 100%; height: auto; aspect-ratio: 2.15; border-radius: .4rem; outline: 1px solid var(--line); cursor: grab; touch-action: none; }
+.frame-canvas:active { cursor: grabbing; }
+.frame-canvas:focus-visible { outline: 3px solid #b15b2d; outline-offset: 2px; }
+.frame-size { display: grid; gap: .3rem; margin-top: .9rem; font-weight: 600; }
+.frame-size input { width: 100%; accent-color: #20553c; }
+.frame-quick { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
+.frame-quick button { font-size: .9rem; }
+.frame-dialog .confirm-actions { margin-top: 1rem; }
+.frame-dialog .frame-use { background: #20553c; border-color: #20553c; color: white; }

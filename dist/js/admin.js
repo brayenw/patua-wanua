@@ -1,6 +1,7 @@
 import { cardPhoto, photoPath, maxMediaBytes, maxImageBytes, maxVideoBytes, mediaTypes, newsCategories, newsCategory } from './foto-berita.js';
 import { loadRegistrations } from './pendaftar.js';
 import { shrinkImage, formatBytes } from './perkecil-gambar.js';
+import { framePhoto } from './atur-foto.js';
 
 const workspace = document.querySelector('#workspace');
 const editors = document.querySelector('#editors');
@@ -37,6 +38,8 @@ function field(parent, title, name, value, options = {}) {
 // The upload that will be sent for each file input, after photos are shrunk.
 const preparedUploads = new WeakMap();
 const chosenUpload = input => preparedUploads.get(input) ?? input.files[0];
+// The original photo and the chosen view, so the view can be adjusted again from the original.
+const framedSources = new WeakMap();
 
 // Shrinks a chosen photo, checks the size limits and reports the result next to the input.
 async function prepareUpload(input, note, { maxSide, keepPng = false, video = false, noun = 'Foto' }) {
@@ -266,15 +269,54 @@ function profiles(form, data) {
         file.required = !file.dataset.saved;
         objectUrl = chosen && file.validity.valid ? URL.createObjectURL(chosen) : '';
         const src = objectUrl || file.dataset.saved;
+        if (adjustButton) adjustButton.disabled = !src;
         for (const image of key === 'photo' ? [preview, thumb] : [preview]) {
           image.hidden = !src;
           if (src) image.src = src;
           else image.removeAttribute('src');
         }
       }
+      // The photo on the card is cut to a wide frame. The admin chooses which part shows.
+      async function adjust(source) {
+        let framed;
+        try { framed = await framePhoto(source, framedSources.get(file)?.view); }
+        catch {
+          note.textContent = 'Foto ini tidak bisa dibuka untuk diatur. Pilih file JPG atau PNG lain.';
+          note.dataset.state = 'error';
+          return;
+        }
+        if (!framed) return;
+        framedSources.set(file, { source, view: framed.view });
+        preparedUploads.set(file, framed.file);
+        file.setCustomValidity('');
+        note.dataset.state = '';
+        note.textContent = 'Tampilan foto sudah diatur (' + formatBytes(framed.file.size) + '). Simpan perubahan agar tampil di situs.';
+        updateImage();
+        file.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      const adjustButton = key === 'photo' && button('Atur tampilan foto', async () => {
+        let source = framedSources.get(file)?.source ?? (file.validity.valid ? file.files[0] : undefined);
+        if (!source && file.dataset.saved) {
+          adjustButton.disabled = true;
+          try {
+            const response = await fetch(file.dataset.saved);
+            if (!response.ok) throw Error();
+            source = await response.blob();
+          } catch {
+            note.textContent = 'Foto tersimpan belum bisa dimuat. Periksa koneksi, lalu coba lagi.';
+            note.dataset.state = 'error';
+          } finally { adjustButton.disabled = false; }
+        }
+        if (source) await adjust(source);
+      });
+      if (adjustButton) adjustButton.className = 'frame-open';
       file.addEventListener('change', async () => {
+        framedSources.delete(file);
         await prepareUpload(file, note, key === 'logo' ? { maxSide: 600, keepPng: true, noun: 'Logo' } : { maxSide: 1600 });
         updateImage();
+        // A newly chosen photo opens in the framing tool right away. Cancel keeps the automatic cut.
+        const original = file.files[0];
+        if (key === 'photo' && original && ['image/jpeg', 'image/png'].includes(original.type)) await adjust(original);
       });
       row.addEventListener('media-saved', event => {
         file.dataset.saved = event.detail[key];
@@ -285,10 +327,11 @@ function profiles(form, data) {
       });
       row.addEventListener('profile-removed', () => { if (objectUrl) URL.revokeObjectURL(objectUrl); });
       label.append(file, note, preview);
+      if (adjustButton) label.append(adjustButton);
       fields.append(label);
       updateImage();
     }
-    fields.append(element('small', `Pilih JPG atau PNG. Foto dan logo diperkecil otomatis, maksimal ${formatBytes(maxImageBytes)} per gambar.`, 'profile-upload-help'));
+    fields.append(element('small', `Pilih JPG atau PNG. Foto dan logo diperkecil otomatis, maksimal ${formatBytes(maxImageBytes)} per gambar. Pakai \u201cAtur tampilan foto\u201d agar produk tidak terpotong di kartu.`, 'profile-upload-help'));
     field(fields, 'Nama narahubung', 'contact', item.contact || '');
     field(fields, 'Nomor kontak', 'phone', item.phone || '', { limit: 60 });
     fields.append(button('Hapus profil', () => {
@@ -478,7 +521,7 @@ function setup() {
         const files = [];
         cards.forEach((card, i) => {
           for (const input of card.querySelectorAll('input[type=file]')) {
-            if (input.files.length) files.push([(input.name || 'file') + '-' + i, chosenUpload(input)]);
+            if (input.files.length || preparedUploads.has(input)) files.push([(input.name || 'file') + '-' + i, chosenUpload(input)]);
           }
         });
         state[id] = await request(id, { revision: state[id].revision, data }, files);
