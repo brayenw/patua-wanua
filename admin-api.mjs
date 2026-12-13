@@ -4,7 +4,7 @@ import { validContent } from './konten.mjs';
 import { allowedRequest } from './hosting.mjs';
 import { validNewPassword } from './dist/js/aturan-sandi.js';
 import { maxMediaBytes, maxImageBytes, maxVideoBytes, mediaTypes, uploadedProfileImage } from './dist/js/foto-berita.js';
-import { workbookPendaftar } from './ekspor-pendaftar.mjs';
+import { excelPendaftar } from './ekspor-pendaftar.mjs';
 
 export function mediaExtension(bytes) {
   if (bytes.length > 12 && bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') return 'png';
@@ -141,13 +141,15 @@ export function createContentStore(store, regions, origin) {
     }
     if (path === '/api/admin/pendaftaran/excel') {
       if (req.method !== 'GET') return send(405, {});
-      const file = await workbookPendaftar(await store.allRegistrations());
-      return res.writeHead(200, {
+      const file = await excelPendaftar(await store.excelRegistrations(), (photo, length) => store.bytes(photo, 0, length));
+      res.writeHead(200, {
         'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition':'attachment; filename="Pendaftar-PATUA-WANUA-2027.xlsx"',
         'Cache-Control':'private, no-store',
-        'Content-Length':file.byteLength
-      }).end(file);
+        'Content-Length':file.size
+      });
+      await file.write(res);
+      return res.end();
     }
     if (path === '/api/admin/pendaftaran') {
       if (req.method !== 'GET') return send(405, {});
