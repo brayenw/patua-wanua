@@ -83,6 +83,8 @@ function editorRow(list, title) {
   const summary = element('summary');
   const thumb = element('img', undefined, 'row-photo');
   thumb.alt = '';
+  // Previews load only once they are on screen, so the hidden tabs do not slow down the one in use.
+  thumb.loading = 'lazy';
   const text = element('span', undefined, 'row-text');
   const heading = element('strong', title);
   const detail = element('span', '', 'row-detail');
@@ -158,17 +160,26 @@ function information(form, data) {
       const media = element(video ? 'video' : 'img', undefined, 'card-photo-preview');
       if (video) {
         media.controls = true;
-        media.preload = 'metadata';
+        // A closed card does not fetch its video; opening the card starts it.
+        media.preload = card.open ? 'metadata' : 'none';
         media.playsInline = true;
         media.setAttribute('aria-label', 'Pratinjau video');
       } else {
         media.alt = custom ? 'Pratinjau foto kartu' : photo.alt;
+        media.loading = 'lazy';
         thumb.src = src;
       }
       media.src = src;
       preview.append(media);
     }
     updatePreview();
+    card.addEventListener('toggle', () => {
+      const video = preview.querySelector('video');
+      if (card.open && video?.preload === 'none') {
+        video.preload = 'metadata';
+        video.load();
+      }
+    });
     file.addEventListener('change', async () => {
       await prepareUpload(file, uploadNote, { maxSide: 1920, video: true });
       updatePreview();
@@ -260,6 +271,7 @@ function profiles(form, data) {
       file.dataset.saved = item[key] || '';
       const preview = element('img', undefined, 'profile-image-preview');
       preview.alt = 'Pratinjau ' + title.toLowerCase();
+      preview.loading = 'lazy';
       const note = element('small', '', 'upload-note');
       note.setAttribute('aria-live', 'polite');
       let objectUrl;
