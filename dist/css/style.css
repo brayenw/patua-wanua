@@ -57,7 +57,7 @@ a:focus-visible { outline: 3px solid #b15b2d; outline-offset: 5px; }
 .registration-program > label { align-content: start; }
 .registration-choice input, .registration-consent input { flex: none; width: 1.2rem; height: 1.2rem; margin: .15rem 0 0; padding: 0; accent-color: var(--green); }
 .registration-program [hidden] { display: none; }
-.registration-program small.registration-hint { font-weight: 400; }
+.registration small.registration-hint { font-weight: 400; }
 .registration-choice > .registration-hint { flex-basis: 100%; margin-top: -.2rem; }
 .registration-choice label.registration-other { flex-basis: 100%; display: grid; gap: .3rem; max-width: 30rem; margin-top: .2rem; }
 .registration-choice .registration-other input { width: auto; height: auto; margin: 0; padding: .65rem; }
