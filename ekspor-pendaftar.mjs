@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { crc32 } from 'node:zlib';
+import { programForms, answerText } from './dist/js/formulir-program.js';
 
 // Pixel size of a JPG or PNG, read from its header, so the picture keeps its shape in Excel.
 function imageSize(bytes) {
@@ -23,6 +24,8 @@ function imageSize(bytes) {
 
 // Size of the photo in its cell. The picture keeps its full resolution, so it can be enlarged in Excel.
 const photoBox = { width: 200, height: 150 };
+// Program documents are smaller in their cells, because one row holds several of them.
+const documentBox = { width: 160, height: 120 };
 
 // The first part of a file is enough to read the picture size in almost every photo.
 const headBytes = 256 * 1024;
@@ -70,12 +73,23 @@ function drained(out) {
   });
 }
 
+function styleHeader(sheet, lastColumn) {
+  sheet.eachRow((row, number) => { if (number > 1) row.alignment = {vertical:'middle', wrapText:true}; });
+  sheet.autoFilter = 'A1:' + lastColumn + '1';
+  const header = sheet.getRow(1);
+  header.height = 23;
+  header.font = {bold:true, color:{argb:'FFFFFFFF'}};
+  header.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FF143B67'}};
+}
+
 // Builds the Excel file of all registrations. The full photos are not kept in memory together:
 // the workbook is made with a 1-byte stand-in per photo, then each stand-in is replaced by the real
 // photo while the file is sent, read from the database one at a time.
 // records: rows without photo data; foto is the media path, ukuran_foto its size in bytes.
+// detail holds the program answers, with the paths of the documents in detail.berkas and their sizes in ukuran_berkas.
 // readPhoto(path, length) returns the first `length` bytes of a photo.
-export async function excelPendaftar(records, readPhoto) {
+// linkBase: address of the site, for links to documents that cannot be shown in a cell (PDF).
+export async function excelPendaftar(records, readPhoto, linkBase = '') {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet('Pendaftar 2027', {views:[{state:'frozen', ySplit:1}]});
   sheet.columns = [
@@ -89,38 +103,76 @@ export async function excelPendaftar(records, readPhoto) {
     {header:'Foto produk/komoditas', key:'foto', width:30}
   ];
   const photos = new Map();
-  for (const record of records) {
-    // Excel stores a date without a time zone. WITA is UTC+08:00.
-    const waktu = new Date(record.waktu.getTime() + 8 * 60 * 60 * 1000);
-    const {foto: path, ukuran_foto: length, ada_foto: hasPhoto, ...fields} = record;
-    const row = sheet.addRow({...fields, waktu});
+  // Puts a picture in a cell. Returns false when the file is not a picture that can be read.
+  async function placeImage(target, row, column, path, length, box) {
     let size = null;
-    if (hasPhoto && length) {
+    if (path && length) {
       size = imageSize(await readPhoto(path, Math.min(length, headBytes)) ?? Buffer.alloc(0));
       if (!size && length > headBytes) size = imageSize(await readPhoto(path, length) ?? Buffer.alloc(0));
     }
-    if (!size?.width || !size.height) {
-      row.getCell('foto').value = hasPhoto ? 'Foto tidak terbaca' : 'Tidak ada foto';
-      continue;
-    }
+    if (!size?.width || !size.height) return false;
     // Fit the picture inside the cell and keep its proportions. Excel row height is in points (3/4 pixel).
-    const scale = Math.min(photoBox.width / size.width, photoBox.height / size.height);
-    row.height = (photoBox.height + 10) * 0.75;
+    const scale = Math.min(box.width / size.width, box.height / size.height);
+    row.height = Math.max(row.height || 0, (box.height + 10) * 0.75);
     const image = book.addImage({buffer:Buffer.alloc(1), extension:size.type});
     // ExcelJS names the n-th picture xl/media/image<n>.
     photos.set(`xl/media/image${image + 1}.${size.type}`, {path, length});
-    sheet.addImage(image, {
-      tl:{col:7.03, row:row.number - 1 + 0.03},
+    target.addImage(image, {
+      tl:{col:column + 0.03, row:row.number - 1 + 0.03},
       ext:{width:Math.round(size.width * scale), height:Math.round(size.height * scale)},
       editAs:'oneCell'
     });
+    return true;
   }
-  sheet.eachRow((row, number) => { if (number > 1) row.alignment = {vertical:'middle'}; });
-  sheet.autoFilter = 'A1:H1';
-  const header = sheet.getRow(1);
-  header.height = 23;
-  header.font = {bold:true, color:{argb:'FFFFFFFF'}};
-  header.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FF143B67'}};
+  // Excel stores a date without a time zone. WITA is UTC+08:00.
+  const wita = date => new Date(date.getTime() + 8 * 60 * 60 * 1000);
+  for (const record of records) {
+    const {foto: path, ukuran_foto: length, ada_foto: hasPhoto, detail, ukuran_berkas, ...fields} = record;
+    const row = sheet.addRow({...fields, waktu:wita(record.waktu)});
+    if (!await placeImage(sheet, row, 7, hasPhoto && path, length, photoBox)) {
+      row.getCell('foto').value = hasPhoto ? 'Foto tidak terbaca' : 'Tidak ada foto';
+    }
+  }
+  styleHeader(sheet, 'H');
+
+  // The answers and documents of each program on its own sheet, one row per registration, newest first.
+  for (const [program, form] of Object.entries(programForms)) {
+    const details = book.addWorksheet('Detail ' + program, {views:[{state:'frozen', xSplit:2, ySplit:1}]});
+    details.columns = [
+      {header:'Nomor bukti', key:'nomor', width:34},
+      {header:'Nama lengkap', key:'nama', width:32},
+      ...form.fields.map(field => ({header:field.label, key:field.name, width:field.multiline || field.max > 200 || field.multi ? 45 : 28,
+        style:field.type === 'date' ? {numFmt:'dd/mm/yyyy'} : {}})),
+      ...form.files.map(file => ({header:file.label, key:file.name, width:24}))
+    ];
+    const firstFile = 2 + form.fields.length;
+    for (const record of records) {
+      const detail = record.detail;
+      if (record.program !== program || !detail) continue;
+      const answers = {};
+      for (const field of form.fields) {
+        const value = detail[field.name];
+        answers[field.name] = field.type === 'date' && value ? new Date(value + 'T00:00:00Z') : answerText(value);
+      }
+      const row = details.addRow({nomor:record.nomor, nama:record.nama, ...answers});
+      row.height = 45;
+      for (const [index, file] of form.files.entries()) {
+        const path = detail.berkas?.[file.name];
+        const cell = row.getCell(firstFile + index + 1);
+        if (!path) { cell.value = 'Tidak ada'; continue; }
+        if (path.endsWith('.pdf')) {
+          // A PDF cannot be shown in a cell. The link opens it for an admin who is signed in.
+          cell.value = {text:'Buka PDF', hyperlink:`${linkBase}/api/admin/pendaftaran/berkas/${record.nomor}/${file.name}`};
+          cell.font = {color:{argb:'FF0B57D0'}, underline:true};
+          continue;
+        }
+        if (!await placeImage(details, row, firstFile + index, path, record.ukuran_berkas?.[file.name], documentBox)) {
+          cell.value = 'Foto tidak terbaca';
+        }
+      }
+    }
+    styleHeader(details, details.getColumn(details.columnCount).letter);
+  }
   // Photos are already compressed JPEG or PNG, so they are stored without compressing again.
   const entries = zipEntries(Buffer.from(await book.xlsx.writeBuffer({zip:{compression:'STORE'}})));
   for (const entry of entries) {

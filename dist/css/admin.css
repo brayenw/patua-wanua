@@ -158,6 +158,15 @@ td { width: 20%; }
 .pendaftar-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 #daftar-pendaftar li { display: grid; gap: .15rem; padding: .8rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 #daftar-pendaftar small { color: var(--muted); }
+.detail-pendaftar { margin-top: .45rem; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: .45rem; background: #f7faf5; }
+.detail-pendaftar summary { font-weight: 700; cursor: pointer; }
+.detail-pendaftar dl { display: grid; grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr); gap: .35rem 1rem; margin: .7rem 0 0; }
+.detail-pendaftar dt { color: var(--muted); font-size: .9rem; }
+.detail-pendaftar dd { margin: 0; white-space: pre-line; }
+.berkas-pendaftar { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0 .2rem; padding: 0; list-style: none; }
+#daftar-pendaftar .berkas-pendaftar li { display: block; padding: 0; border-top: 0; }
+.berkas-pendaftar a { display: inline-block; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 999px; background: white; font-weight: 650; }
+@media (max-width: 40rem) { .detail-pendaftar dl { grid-template-columns: 1fr; } .detail-pendaftar dd { margin-bottom: .35rem; } }
 .hapus-pendaftar { justify-self: start; margin-top: .45rem; padding: .35rem .8rem; border-color: #c9a59c; color: #8a3326; font-size: .88rem; font-weight: 650; }
 .hapus-pendaftar:hover:not(:disabled) { background: #fbeeea; }
 .confirm-dialog { width: min(26rem, calc(100vw - 2rem)); padding: 1.4rem; border: 1px solid var(--line); border-radius: .6rem; color: #193a2a; box-shadow: 0 1rem 2.5rem #14291a33; }

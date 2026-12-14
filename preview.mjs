@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { openStore } from './database.mjs';
 import { createContentStore, mediaExtension } from './admin-api.mjs';
 import { maxImageBytes, maxThumbBytes } from './dist/js/foto-berita.js';
+import { programForms, maxPdfBytes, maxProgramUploadBytes } from './dist/js/formulir-program.js';
 import { renderContent } from './konten.mjs';
 import { hosted, hostingOrigin, allowedRequest } from './hosting.mjs';
 import { addVersions, etagOf, matchesEtag, readStatic, sendBody } from './berkas-statis.mjs';
@@ -65,6 +66,71 @@ async function readPhoto(file, maxBytes) {
   return { path: '/foto-pendaftar/' + createHash('sha256').update(bytes).digest('hex') + '.' + ext, bytes };
 }
 
+// A program document: a JPG or PNG photo, or a PDF where the question allows it.
+async function readDocument(file, allowPdf) {
+  if (!(file instanceof File) || !file.size) return { error: 400 };
+  if (file.size > (allowPdf ? maxPdfBytes : maxImageBytes)) return { error: 413 };
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const pdf = allowPdf && bytes.subarray(0, 5).toString('latin1') === '%PDF-';
+  const ext = pdf ? 'pdf' : mediaExtension(bytes);
+  if (ext !== 'jpg' && ext !== 'png' && ext !== 'pdf') return { error: 415 };
+  if (!pdf && bytes.length > maxImageBytes) return { error: 413 };
+  return { path: '/berkas-pendaftar/' + createHash('sha256').update(bytes).digest('hex') + '.' + ext, bytes };
+}
+
+const validDate = value => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return !isNaN(date) && date.toISOString().startsWith(value) && value >= '1900-01-01' && date <= new Date();
+};
+const validUrl = value => { try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; } };
+
+// Reads the program answers and documents. Returns {detail, files}, or {error, field} for the first wrong answer.
+async function readProgram(form, spec) {
+  // Browsers send line breaks as CR LF; they are stored as one character, as counted in the form.
+  const text = name => { const value = form.get(name); return typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim() : ''; };
+  const asked = question => !question.onlyIf || text(question.onlyIf[0]) === question.onlyIf[1];
+  const detail = {};
+  for (const field of spec.fields) {
+    if (!asked(field)) continue;
+    if (field.multi) {
+      // Several answers may be ticked; an extra answer can be typed when the question allows it.
+      const picked = [...new Set(form.getAll(field.name))];
+      if (!picked.every(value => field.multi.includes(value))) return { error: 400, field: field.name };
+      const other = field.other ? text(field.name + '_lain') : '';
+      if (other.length > 120) return { error: 400, field: field.name };
+      if (other) picked.push(other);
+      if (!picked.length) return { error: 400, field: field.name };
+      detail[field.name] = picked;
+      continue;
+    }
+    const value = text(field.name);
+    if (!value) {
+      if (field.optional) continue;
+      return { error: 400, field: field.name };
+    }
+    const valid = field.options ? field.options.includes(value)
+      : field.choices ? field.choices.includes(value)
+      : field.type === 'date' ? validDate(value)
+      : value.length <= field.max && (field.type !== 'url' || validUrl(value));
+    if (!valid) return { error: 400, field: field.name };
+    detail[field.name] = value;
+  }
+  if (text('setuju') !== 'ya') return { error: 400, field: 'setuju' };
+  const files = [];
+  detail.berkas = {};
+  for (const document of spec.files) {
+    if (!asked(document)) continue;
+    const file = form.get(document.name);
+    if (document.optional && !(file instanceof File && file.size)) continue;
+    const saved = await readDocument(file, document.pdf);
+    if (saved.error) return { error: saved.error, field: document.name };
+    files.push(saved);
+    detail.berkas[document.name] = saved.path;
+  }
+  return { detail, files };
+}
+
 async function register(req, res) {
   const previewOrigin = fromLiveServer(req);
   if (previewOrigin) {
@@ -81,7 +147,7 @@ async function register(req, res) {
   const type = req.headers['content-type'] || '';
   if (type.split(';')[0] !== 'multipart/form-data') return res.writeHead(415).end();
   if (!previewOrigin && !allowedRequest(req,origin)) return res.writeHead(403).end();
-  const limit = maxImageBytes + maxThumbBytes + 16_384;
+  const limit = maxImageBytes + maxThumbBytes + maxProgramUploadBytes + 65_536;
   if (Number(req.headers['content-length']) > limit) return res.writeHead(413).end();
   const started = Date.now();
   const chunks = [];
@@ -107,9 +173,14 @@ async function register(req, res) {
   // The small copy is optional: an older browser may not be able to make one.
   const thumbnail = form.has('foto_kecil') ? await readPhoto(form.get('foto_kecil'), maxThumbBytes) : null;
   if (thumbnail?.error) return res.writeHead(thumbnail.error).end();
+  // Each program asks more about the applicant. The answer names the field that needs fixing.
+  const answers = await readProgram(form, programForms[program]);
+  if (answers.error) {
+    return res.writeHead(answers.error, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ isian: answers.field }));
+  }
   if (tooManyRegistrations(req)) return res.writeHead(429, { 'Retry-After': '600' }).end();
   const received = Date.now();
-  const receipt = await store.register(requestId, program + '-2027-' + randomBytes(8).toString('hex').toUpperCase(), program, nama, email, wilayah, whatsapp, photo, thumbnail);
+  const receipt = await store.register(requestId, program + '-2027-' + randomBytes(8).toString('hex').toUpperCase(), program, nama, email, wilayah, whatsapp, photo, thumbnail, answers.detail, answers.files);
   // Shown in the hosting log, to tell a slow upload from a slow database.
   const saved = Date.now();
   if (saved - started > 5000) {
