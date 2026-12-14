@@ -60,6 +60,7 @@ export async function makeTables(db, temporary = false) {
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS whatsapp text;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS foto text;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS foto_kecil text;
+    -- Program answers and documents from the earlier long form. No longer filled; kept so old files can be removed.
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS detail jsonb;
     ${table} media (path text PRIMARY KEY, data bytea NOT NULL);
     ALTER TABLE media ALTER COLUMN data SET STORAGE EXTERNAL;
@@ -126,7 +127,7 @@ export async function openStore(test = false) {
   }
   const one = async (sql,args) => (await db.query(sql,args)).rows[0];
   const registrationColumns = `SELECT receipt AS nomor, program, nama, email, whatsapp, wilayah, created_at AS waktu,
-    foto IS NOT NULL AS ada_foto, foto_kecil IS NOT NULL AS ada_foto_kecil, detail FROM registrations`;
+    foto IS NOT NULL AS ada_foto, foto_kecil IS NOT NULL AS ada_foto_kecil FROM registrations`;
   // Update the old demo invitation only if its original wording is still in use.
   const info = await one("SELECT revision,content FROM site_content WHERE section='informasi'");
   const invitation = defaults.informasi.find(card => card.url === '#daftar');
@@ -164,27 +165,21 @@ export async function openStore(test = false) {
     recoveryAccount: digest => one('SELECT username,salt FROM admin_account WHERE singleton AND recovery_digest=$1 AND recovery_until > now()', [digest]),
     replaceAccount: (...args) => replaceAdminAccount(db,...args),
     // photo and thumbnail are {path, bytes}; thumbnail may be null.
-    // detail holds the program answers (null for registrations made before the long form); documents are its files, as {path, bytes}.
     // The files are stored only with a new registration. A resent form keeps the first receipt.
-    async register(id,receipt,program,nama,email,wilayah,whatsapp,photo,thumbnail,detail = null,documents = []) {
-      const params = [id,receipt,program,nama,email,wilayah,whatsapp,photo?.path ?? null,photo?.bytes ?? null,
-        thumbnail?.path ?? null,thumbnail?.bytes ?? null,detail && JSON.stringify(detail)];
-      const values = ['($8::text,$9::bytea)','($10::text,$11::bytea)'];
-      for (const file of documents) {
-        params.push(file.path, file.bytes);
-        values.push(`($${params.length-1}::text,$${params.length}::bytea)`);
-      }
+    async register(id,receipt,program,nama,email,wilayah,whatsapp,photo,thumbnail) {
       await db.query(`WITH saved AS (
-          INSERT INTO registrations(request_id,receipt,program,nama,email,wilayah,whatsapp,foto,foto_kecil,detail)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$10,$12::jsonb) ON CONFLICT(request_id) DO NOTHING RETURNING 1
+          INSERT INTO registrations(request_id,receipt,program,nama,email,wilayah,whatsapp,foto,foto_kecil)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$10) ON CONFLICT(request_id) DO NOTHING RETURNING 1
         ), files AS (
           INSERT INTO media(path,data)
-          SELECT file.path,file.bytes FROM (VALUES ${values.join(',')}) AS file(path,bytes) CROSS JOIN saved
+          SELECT file.path,file.bytes FROM (VALUES ($8::text,$9::bytea),($10::text,$11::bytea)) AS file(path,bytes) CROSS JOIN saved
           WHERE file.path IS NOT NULL ON CONFLICT (path) DO NOTHING
-        ) SELECT 1`, params);
+        ) SELECT 1`,
+        [id,receipt,program,nama,email,wilayah,whatsapp,photo?.path ?? null,photo?.bytes ?? null,thumbnail?.path ?? null,thumbnail?.bytes ?? null]);
       return one('SELECT receipt AS nomor,program FROM registrations WHERE request_id=$1',[id]);
     },
-    // Removes a registration, its photos and its program documents. A file shared with another registration is kept.
+    // Removes a registration, its photos and any documents from the earlier long form.
+    // A file shared with another registration is kept.
     async deleteRegistration(receipt) {
       const {rows:[result]} = await db.query(`WITH gone AS (
           DELETE FROM registrations WHERE receipt=$1 RETURNING foto, foto_kecil, detail
@@ -205,9 +200,6 @@ export async function openStore(test = false) {
     registrationPhoto: (receipt, small) => one(`SELECT media.path, media.data FROM registrations
       JOIN media ON media.path = CASE WHEN $2 THEN coalesce(registrations.foto_kecil, registrations.foto) ELSE registrations.foto END
       WHERE registrations.receipt=$1`,[receipt,small]),
-    registrationFile: (receipt, name) => one(`SELECT media.path, media.data FROM registrations
-      JOIN media ON media.path = registrations.detail->'berkas'->>$2
-      WHERE registrations.receipt=$1`,[receipt,name]),
     async registrations(after) {
       const {rows} = await db.query(`${registrationColumns} WHERE $1::text IS NULL OR (created_at, receipt) < (
           SELECT created_at, receipt FROM registrations WHERE receipt=$1
@@ -218,9 +210,7 @@ export async function openStore(test = false) {
     // The Excel file embeds the full photo of each registration. Only the sizes are read here;
     // the export reads the photos one at a time, so they are never all in memory together.
     excelRegistrations: async () => (await db.query(`SELECT r.receipt AS nomor, r.program, r.nama, r.email, r.whatsapp, r.wilayah,
-      r.created_at AS waktu, r.foto IS NOT NULL AS ada_foto, r.foto, octet_length(m.data) AS ukuran_foto, r.detail,
-      (SELECT jsonb_object_agg(document.key, octet_length(file.data))
-        FROM jsonb_each_text(coalesce(r.detail->'berkas','{}'::jsonb)) AS document JOIN media file ON file.path = document.value) AS ukuran_berkas
+      r.created_at AS waktu, r.foto IS NOT NULL AS ada_foto, r.foto, octet_length(m.data) AS ukuran_foto
       FROM registrations r LEFT JOIN media m ON m.path = r.foto
       ORDER BY r.created_at DESC, r.receipt DESC`)).rows,
     // Saved dashboard photos over the upload limit, from before the limit existed.

@@ -96,17 +96,12 @@ try {
     }
   }
   const state = JSON.parse((await request('/api/admin','GET',null,auth)).body);
-  const record = {requestId:randomUUID(), program:'PATUA', nama:'Uji', email:'uji@example.org', whatsapp:'+6281234567890', wilayah:state.regions[0],
-    jenis_kelamin:'Laki-laki', kelompok_tani:'Tani Uji', jabatan:'Anggota', komoditas_utama:'Jagung', alamat:'Desa Uji', lahir:'1980-01-01',
-    luas_lahan:'2', produktivitas:'5.000 kg/ha', omzet:'Rp50.000.000', kepemilikan_lahan:'Sewa', binaan:'Tidak', komitmen:'YA', setuju:'ya'};
+  const record = {requestId:randomUUID(), program:'PATUA', nama:'Uji', email:'uji@example.org', whatsapp:'+6281234567890', wilayah:state.regions[0]};
   const firstPhoto = Buffer.from('ffd8ffc00011080040005003012200021101031101ffd9','hex');
   async function register(fields = record, photo = firstPhoto) {
     const form = new FormData();
     for (const [name, value] of Object.entries(fields)) form.set(name, value);
     form.set('foto', new Blob([photo], {type:'image/jpeg'}), 'produk.jpg');
-    for (const name of ['ktp', 'pas_foto', 'legalitas_lahan', 'foto_lahan', 'sertifikat_kelompok_tani']) {
-      form.set(name, new Blob([firstPhoto], {type:'image/jpeg'}), name + '.jpg');
-    }
     const encoded = new Response(form);
     const body = Buffer.from(await encoded.arrayBuffer());
     return new Promise((resolve,reject) => {

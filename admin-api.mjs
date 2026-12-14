@@ -5,7 +5,6 @@ import { allowedRequest } from './hosting.mjs';
 import { validNewPassword } from './dist/js/aturan-sandi.js';
 import { maxMediaBytes, maxImageBytes, maxVideoBytes, mediaTypes, uploadedProfileImage } from './dist/js/foto-berita.js';
 import { excelPendaftar } from './ekspor-pendaftar.mjs';
-import { programForms } from './dist/js/formulir-program.js';
 
 export function mediaExtension(bytes) {
   if (bytes.length > 12 && bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') return 'png';
@@ -117,24 +116,11 @@ export function createContentStore(store, regions, origin) {
       } else return send(405, {});
       return send(200, {});
     }
-    // A photo or document link opened from Excel goes through the login page when the session has ended.
+    // A photo link opened from Excel goes through the login page when the session has ended.
     const photo = /^\/api\/admin\/pendaftaran\/foto\/((?:PATUA|WANUA)-2027-[0-9A-F]{16})$/.exec(path);
-    const document = /^\/api\/admin\/pendaftaran\/berkas\/((?:PATUA|WANUA)-2027-[0-9A-F]{16})\/([a-z_]+)$/.exec(path);
     if (!await signedIn(req)) {
-      if ((photo || document) && req.method === 'GET') return res.writeHead(302, { Location:'/login-admin.html', 'Cache-Control':'no-store' }).end();
+      if (photo && req.method === 'GET') return res.writeHead(302, { Location:'/login-admin.html', 'Cache-Control':'no-store' }).end();
       return send(401, {});
-    }
-    if (document) {
-      if (req.method !== 'GET') return send(405, {});
-      const spec = programForms[document[1].slice(0, 5)].files.find(file => file.name === document[2]);
-      const saved = spec && await store.registrationFile(document[1], spec.name);
-      if (!saved) return send(404, {});
-      const ext = saved.path.slice(saved.path.lastIndexOf('.') + 1);
-      return res.writeHead(200, {
-        'Content-Type':ext === 'pdf' ? 'application/pdf' : mediaTypes[ext],
-        'Content-Disposition':'inline; filename="' + spec.name + '-' + document[1] + '.' + ext + '"',
-        'Cache-Control':'private, max-age=3600'
-      }).end(saved.data);
     }
     if (photo) {
       if (req.method !== 'GET') return send(405, {});
@@ -155,9 +141,7 @@ export function createContentStore(store, regions, origin) {
     }
     if (path === '/api/admin/pendaftaran/excel') {
       if (req.method !== 'GET') return send(405, {});
-      // Document links in the file open the dashboard address the admin used to download it.
-      const linkBase = origin || 'http://' + req.headers.host;
-      const file = await excelPendaftar(await store.excelRegistrations(), (photo, length) => store.bytes(photo, 0, length), linkBase);
+      const file = await excelPendaftar(await store.excelRegistrations(), (photo, length) => store.bytes(photo, 0, length));
       res.writeHead(200, {
         'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition':'attachment; filename="Pendaftar-PATUA-WANUA-2027.xlsx"',

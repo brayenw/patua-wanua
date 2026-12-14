@@ -1,5 +1,3 @@
-import { programForms, answerText } from './formulir-program.js';
-
 const list = document.querySelector('#daftar-pendaftar');
 const message = document.querySelector('#status-pendaftar');
 const refresh = document.querySelector('#perbarui-pendaftar');
@@ -75,50 +73,6 @@ function showPhoto(record, url, opener) {
   photoDialog.showModal();
 }
 
-const birthDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'UTC' });
-
-// The program answers and documents, folded so the list stays short.
-function programDetail(record, form) {
-  const box = document.createElement('details');
-  box.className = 'detail-pendaftar';
-  const summary = document.createElement('summary');
-  summary.textContent = form.title;
-  const answers = document.createElement('dl');
-  for (const field of form.fields) {
-    const value = answerText(record.detail[field.name]);
-    if (!value) continue;
-    const term = document.createElement('dt');
-    term.textContent = field.label;
-    const description = document.createElement('dd');
-    if (field.type === 'date') description.textContent = birthDate.format(new Date(value + 'T00:00:00Z'));
-    else if (field.type === 'url' && /^https?:\/\//.test(value)) {
-      const link = document.createElement('a');
-      link.href = value;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = value;
-      description.append(link);
-    } else description.textContent = value;
-    answers.append(term, description);
-  }
-  const files = document.createElement('ul');
-  files.className = 'berkas-pendaftar';
-  for (const file of form.files) {
-    const path = record.detail.berkas?.[file.name];
-    if (!path) continue;
-    const item = document.createElement('li');
-    const link = document.createElement('a');
-    link.href = '/api/admin/pendaftaran/berkas/' + encodeURIComponent(record.nomor) + '/' + file.name;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = file.label + (path.endsWith('.pdf') ? ' (PDF)' : '');
-    item.append(link);
-    files.append(item);
-  }
-  box.append(summary, answers, files);
-  return box;
-}
-
 function registrationRow(record) {
   const item = document.createElement('li');
   const name = document.createElement('strong');
@@ -138,10 +92,7 @@ function registrationRow(record) {
   remove.setAttribute('aria-label', 'Hapus pendaftar ' + record.nama + ', nomor bukti ' + record.nomor);
   remove.addEventListener('click', () => confirmDelete(item, record, remove));
   item.dataset.nomor = record.nomor;
-  item.append(name,email,whatsapp,program,receipt);
-  const form = programForms[record.program];
-  if (record.detail && form) item.append(programDetail(record, form));
-  item.append(remove);
+  item.append(name,email,whatsapp,program,receipt,remove);
   if (record.ada_foto) {
     const photoUrl = '/api/admin/pendaftaran/foto/' + encodeURIComponent(record.nomor);
     const link = document.createElement('a');

@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="css/transisi-halaman.css">
   <script defer src="js/loading-images.js"></script>
   <script type="module" src="js/peta/peta.js"></script>
-  <script type="module" src="js/daftar.js"></script>
+  <script defer src="js/daftar.js"></script>
   <script defer src="js/menu.js"></script>
   <script defer src="js/informasi.js"></script>
   <script type="module" src="js/baca-berita.js"></script>
@@ -248,14 +248,13 @@
     <section id="daftar" class="wrap section" aria-labelledby="judul-daftar">
       <div class="section-heading">
         <h2 id="judul-daftar">Pendaftaran program</h2>
-        <p>Pilih program, lalu isi nama lengkap, email, nomor WhatsApp, wilayah, dan foto produk atau komoditas Anda. Setelah memilih program, isi juga data usaha dan unggah dokumen yang diminta, seperti foto KTP dan legalitas. Simpan nomor bukti yang muncul setelah pendaftaran terkirim.</p>
+        <p>Pilih program, lalu isi nama lengkap, email, nomor WhatsApp, wilayah, dan foto produk atau komoditas Anda. Simpan nomor bukti yang muncul setelah pendaftaran terkirim.</p>
       </div>
       <form id="form-daftar" class="registration" method="post" action="/api/pendaftaran-2027">
         <label>Program pilihan
           <select name="program" required><option value="">Pilih program</option><option value="PATUA">PATUA · Petani</option><option value="WANUA">WANUA · Wirausaha</option></select>
-          <small class="registration-hint">Pertanyaan lanjutan dan persyaratan program muncul setelah program dipilih.</small>
         </label>
-        <label>Nama lengkap sesuai KTP<input name="nama" autocomplete="name" maxlength="120" required></label>
+        <label>Nama lengkap<input name="nama" autocomplete="name" maxlength="120" required></label>
         <label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
         <label>Nomor WhatsApp<input type="tel" name="whatsapp" autocomplete="tel" maxlength="32" placeholder="Contoh 0812 3456 7890" required></label>
         <label>Kabupaten atau kota

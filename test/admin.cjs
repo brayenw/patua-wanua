@@ -36,11 +36,7 @@ const boundaries = await (await fetch(url+'data/sulawesi-utara.geojson')).json()
 assert.deepEqual(boundaries.features.map(f => f.properties.label).sort(), [...state.regions].sort());
 assert.equal(state.peta.data.patua[sitaro],1);
 assert.equal((await (await fetch(url+'data/patua.json')).json())[sitaro],1);
-// PATUA asks about the farm; two questions allow several answers.
-const patuaAnswers = {jenis_kelamin:'Perempuan', kelompok_tani:'Tani Maju', jabatan:'Ketua', komoditas_utama:['Cabai rawit','Padi'],
-  komoditas_utama_lain:'Kacang tanah', alamat:'Desa Uji, Minahasa', lahir:'1985-02-03', luas_lahan:'1,5', produktivitas:'6.000 kg/ha',
-  omzet:'Rp120.000.000', kepemilikan_lahan:['Milik sendiri','Sewa'], binaan:'Dinas Pertanian', komitmen:'YA', setuju:'ya'};
-const registration = {requestId:randomUUID(),program:'PATUA',nama:'Uji',email:'uji@example.org',whatsapp:'0812 3456-7890',wilayah:state.regions[0],...patuaAnswers};
+const registration = {requestId:randomUUID(),program:'PATUA',nama:'Uji',email:'uji@example.org',whatsapp:'0812 3456-7890',wilayah:state.regions[0]};
 const listUrl = api + '/pendaftaran';
 const excelUrl = listUrl + '/excel';
 async function exportSheet() {
@@ -60,31 +56,14 @@ assert.deepEqual(await readRegistrations(),{pendaftar:[],berikutnya:null});
 // The smallest JPG header the server and the Excel export read: 80 x 64 pixels.
 const jpeg = Buffer.from('ffd8ffc00011080040005003012200021101031101ffd9','hex');
 const thumb = Buffer.from('ffd8ffc00011080020002803012200021101031101ffd9','hex');
-const pdf = Buffer.from('%PDF-1.4\n% dokumen uji\n');
-const patuaDocuments = {ktp:jpeg, pas_foto:jpeg, legalitas_lahan:pdf, foto_lahan:jpeg, sertifikat_kelompok_tani:pdf};
-function registrationForm(fields, {photo = jpeg, small = thumb, type = 'image/jpeg', documents} = {}) {
+function registrationForm(fields, {photo = jpeg, small = thumb, type = 'image/jpeg'} = {}) {
   const form = new FormData();
-  for (const [name, value] of Object.entries(fields)) {
-    if (Array.isArray(value)) for (const item of value) form.append(name, item);
-    else if (value !== undefined) form.set(name, value);
-  }
+  for (const [name, value] of Object.entries(fields)) if (value !== undefined) form.set(name, value);
   if (photo) form.set('foto', new Blob([photo], {type}), 'produk.jpg');
   if (small) form.set('foto_kecil', new Blob([small], {type:'image/jpeg'}), 'kecil.jpg');
-  documents ??= fields.program === 'WANUA' ? wanuaDocuments : patuaDocuments;
-  for (const [name, bytes] of Object.entries(documents)) {
-    if (!bytes) continue;
-    const isPdf = bytes.subarray(0, 4).toString() === '%PDF';
-    form.set(name, new Blob([bytes], {type:isPdf ? 'application/pdf' : 'image/jpeg'}), isPdf ? 'dokumen.pdf' : 'foto.jpg');
-  }
   return form;
 }
-// WANUA asks more about the business, and four documents are required.
-const wanuaAnswers = {usaha:'CV Uji Rasa', merek:'Rasa Uji', komoditas:'Body care & Beauty', deskripsi:'Sabun\nLulur',
-  alamat:'Jl. Uji 1, Manado', lahir:'1990-05-17', lama_usaha:'3 tahun', produksi:'500 bungkus', omzet:'Rp10.000.000',
-  link_foto_produk:'https://drive.google.com/drive/folders/uji', binaan:'Tidak', sosmed:'https://instagram.com/rasauji',
-  kelompok:'TIDAK', komitmen:'YA', setuju:'ya'};
-var wanuaDocuments = {ktp:jpeg, pas_foto:jpeg, legalitas:pdf, area_produksi:jpeg};
-const sendRegistration = (fields, files = {}, extra = {}) =>
+const sendRegistration = (fields, files, extra = {}) =>
   fetch(url+'api/pendaftaran-2027',{method:'POST',headers:extra,body:registrationForm(fields, files)});
 const register=async()=> (await (await sendRegistration(registration)).json()).nomor;
 assert.equal((await sendRegistration({...registration,wilayah:'Kabupaten Tidak Ada'})).status,400);
@@ -112,76 +91,13 @@ for (const origin of ['http://127.0.0.1:5500','http://localhost:5500']) {
   assert.deepEqual(await counts.json(),state.peta.data.patua);
 }
 assert.equal((await fetch(url+'data/patua.json',{headers:{Origin:'http://contoh.example'}})).headers.get('access-control-allow-origin'),null);
-// WANUA answers are checked, and the reply names the question to fix.
-const wanuaBase = {...registration, program:'WANUA', ...wanuaAnswers};
-const wanuaReply = async (fields, documents = wanuaDocuments) => {
-  const response = await sendRegistration({...wanuaBase, requestId:randomUUID(), ...fields}, {documents});
-  return [response.status, response.status === 200 ? null : (await response.json()).isian];
-};
-assert.deepEqual(await wanuaReply({usaha:undefined}),[400,'usaha']);
-assert.deepEqual(await wanuaReply({komoditas:'Lainnya'}),[400,'komoditas']);
-assert.deepEqual(await wanuaReply({lahir:'2099-01-01'}),[400,'lahir']);
-assert.deepEqual(await wanuaReply({link_foto_produk:'bukan link'}),[400,'link_foto_produk']);
-assert.deepEqual(await wanuaReply({setuju:undefined}),[400,'setuju']);
-assert.deepEqual(await wanuaReply({}, {...wanuaDocuments, ktp:undefined}),[400,'ktp']);
-assert.deepEqual(await wanuaReply({}, {...wanuaDocuments, ktp:pdf}),[415,'ktp']);
-assert.deepEqual(await wanuaReply({}, {...wanuaDocuments, legalitas:Buffer.from('bukan dokumen')}),[415,'legalitas']);
-assert.deepEqual(await wanuaReply({}, {...wanuaDocuments, katalog:Buffer.concat([pdf, Buffer.alloc(5*1024*1024)])}),[413,'katalog']);
-// The group name and certificate count only for applicants with a business group.
-const grouped = await sendRegistration({...wanuaBase, requestId:randomUUID(), kelompok:'YA', nama_kelompok:'Kelompok Uji'},
-  {documents:{...wanuaDocuments, sertifikat_kelompok:pdf}});
-assert.equal(grouped.status,200);
-const groupReceipt = (await grouped.json()).nomor;
-const groupDetail = (await readRegistrations()).pendaftar.find(record => record.nomor === groupReceipt).detail;
-assert.equal(groupDetail.nama_kelompok,'Kelompok Uji');
-assert.equal(groupDetail.komoditas,'Body care & Beauty');
-assert.equal(groupDetail.deskripsi,'Sabun\nLulur');
-assert.deepEqual(Object.keys(groupDetail.berkas).sort(),['area_produksi','ktp','legalitas','pas_foto','sertifikat_kelompok']);
-assert.match(groupDetail.berkas.legalitas,/^\/berkas-pendaftar\/[a-f0-9]{64}\.pdf$/);
-// Documents are for the admin only.
-const documentUrl = listUrl + '/berkas/' + groupReceipt + '/';
-assert.equal((await fetch(documentUrl + 'ktp',{redirect:'manual'})).status,302);
-const ktp = await fetch(documentUrl + 'ktp',{headers:sessionHeaders});
-assert.equal(ktp.headers.get('content-type'),'image/jpeg');
-assert.deepEqual(Buffer.from(await ktp.arrayBuffer()),jpeg);
-const certificate = await fetch(documentUrl + 'sertifikat_kelompok',{headers:sessionHeaders});
-assert.equal(certificate.headers.get('content-type'),'application/pdf');
-assert.deepEqual(Buffer.from(await certificate.arrayBuffer()),pdf);
-assert.equal((await fetch(documentUrl + 'katalog',{headers:sessionHeaders})).status,404);
-assert.equal((await fetch(documentUrl + 'lainnya',{headers:sessionHeaders})).status,404);
-assert.equal((await fetch(url + groupDetail.berkas.ktp.slice(1))).status,404);
-assert.equal((await fetch(listUrl + '/' + groupReceipt,{method:'DELETE',headers:sessionHeaders})).status,204);
-assert.equal((await fetch(documentUrl + 'ktp',{headers:sessionHeaders})).status,404);
-// PATUA: tick boxes accept only the listed answers, at least one, plus a typed answer when allowed.
-const patuaReply = async (fields, documents = patuaDocuments) => {
-  const response = await sendRegistration({...registration, requestId:randomUUID(), ...fields}, {documents});
-  return [response.status, response.status === 200 ? null : (await response.json()).isian];
-};
-assert.deepEqual(await patuaReply({kepemilikan_lahan:undefined}),[400,'kepemilikan_lahan']);
-assert.deepEqual(await patuaReply({kepemilikan_lahan:['Gadai']}),[400,'kepemilikan_lahan']);
-assert.deepEqual(await patuaReply({jenis_kelamin:'Lainnya'}),[400,'jenis_kelamin']);
-assert.deepEqual(await patuaReply({}, {...patuaDocuments, sertifikat_kelompok_tani:undefined}),[400,'sertifikat_kelompok_tani']);
-assert.deepEqual(await patuaReply({}, {...patuaDocuments, foto_lahan:pdf}),[415,'foto_lahan']);
-const typedOnly = await sendRegistration({...registration, requestId:randomUUID(), komoditas_utama:undefined, komoditas_utama_lain:'Kopi'});
-assert.equal(typedOnly.status,200);
-const typedReceipt = (await typedOnly.json()).nomor;
-assert.deepEqual((await readRegistrations()).pendaftar.find(record => record.nomor === typedReceipt).detail.komoditas_utama,['Kopi']);
-assert.equal((await fetch(listUrl + '/berkas/' + typedReceipt + '/legalitas_lahan',{headers:sessionHeaders})).headers.get('content-type'),'application/pdf');
-assert.equal((await fetch(listUrl + '/berkas/' + typedReceipt + '/legalitas',{headers:sessionHeaders})).status,404);
-assert.equal((await fetch(listUrl + '/' + typedReceipt,{method:'DELETE',headers:sessionHeaders})).status,204);
-console.log('OK: formulir PATUA dan WANUA, isian wajib, pilihan ganda, kelompok usaha, berkas foto/PDF hanya untuk admin.');
 const receipt=await register();
 assert.match(receipt,/^PATUA-2027-/);
 assert.equal(await register(),receipt);
 const saved = (await readRegistrations()).pendaftar;
 assert.equal(saved.length,1);
 assert.deepEqual(saved[0],{nomor:receipt,program:registration.program,nama:registration.nama,email:registration.email,
-  whatsapp:'+6281234567890',wilayah:registration.wilayah,waktu:new Date(saved[0].waktu).toISOString(),ada_foto:true,ada_foto_kecil:true,detail:saved[0].detail});
-const {berkas: patuaFiles, ...patuaSaved} = saved[0].detail;
-assert.deepEqual(patuaSaved,{jenis_kelamin:'Perempuan', kelompok_tani:'Tani Maju', jabatan:'Ketua', komoditas_utama:['Cabai rawit','Padi','Kacang tanah'],
-  alamat:'Desa Uji, Minahasa', lahir:'1985-02-03', luas_lahan:'1,5', produktivitas:'6.000 kg/ha', omzet:'Rp120.000.000',
-  kepemilikan_lahan:['Milik sendiri','Sewa'], binaan:'Dinas Pertanian', komitmen:'YA'});
-assert.deepEqual(Object.keys(patuaFiles).sort(),['foto_lahan','ktp','legalitas_lahan','pas_foto','sertifikat_kelompok_tani']);
+  whatsapp:'+6281234567890',wilayah:registration.wilayah,waktu:new Date(saved[0].waktu).toISOString(),ada_foto:true,ada_foto_kecil:true});
 // Photos are only for the admin. They are not public files.
 const photoUrl = listUrl + '/foto/' + receipt;
 const noSession = await fetch(photoUrl,{redirect:'manual'});
@@ -197,8 +113,9 @@ assert.equal((await fetch(listUrl+'/foto/PATUA-2027-0000000000000000',{headers:s
 const { createHash } = require('node:crypto');
 assert.equal((await fetch(url+'foto-pendaftar/'+createHash('sha256').update(jpeg).digest('hex')+'.jpg')).status,404);
 for (let i=0; i<25; i++) {
-  const sent = await sendRegistration({...wanuaBase, requestId:randomUUID()}, {documents:wanuaDocuments});
-  assert.equal(sent.status,200);
+  registration.requestId = randomUUID();
+  registration.program = 'WANUA';
+  await register();
 }
 const firstPage = await readRegistrations();
 assert.equal(firstPage.pendaftar.length,25);
@@ -219,28 +136,6 @@ assert.equal(lastPicture.range.tl.nativeCol,7);
 assert.deepEqual(lastPicture.range.ext,{width:188,height:150});
 assert.deepEqual(sheet.workbook.getImage(Number(lastPicture.imageId)).buffer,jpeg);
 assert.equal(sheet.getCell('I27').value,null);
-// The WANUA answers and documents are on their own sheet. Photos sit in their cells, a PDF is a link.
-const patuaSheet = sheet.workbook.getWorksheet('Detail PATUA');
-assert.equal(patuaSheet.rowCount,2);
-assert.equal(patuaSheet.getRow(2).getCell(6).value,'Cabai rawit, Padi, Kacang tanah');
-assert.equal(patuaSheet.getImages().length,3);
-const details = sheet.workbook.getWorksheet('Detail WANUA');
-assert.equal(details.rowCount,26);
-const heading = details.getRow(1).values.slice(1);
-assert.deepEqual(heading.slice(0,4),['Nomor bukti','Nama lengkap','Nama usaha','Nama brand/merek dagang']);
-assert.equal(heading.length,2 + 16 + 6);
-const firstWanua = details.getRow(2);
-assert.equal(firstWanua.getCell(1).value,firstPage.pendaftar[0].nomor);
-assert.equal(firstWanua.getCell(5).value,'Body care & Beauty');
-assert.equal(firstWanua.getCell(8).value.toISOString(),'1990-05-17T00:00:00.000Z');
-const ktpColumn = heading.indexOf('Foto KTP');
-const legalColumn = heading.indexOf('Sertifikat/legalitas usaha');
-assert.deepEqual(firstWanua.getCell(legalColumn + 1).value,{text:'Buka PDF',hyperlink:url.slice(0,-1)+'/api/admin/pendaftaran/berkas/'+firstPage.pendaftar[0].nomor+'/legalitas'});
-assert.equal(firstWanua.getCell(heading.indexOf('Katalog produk (jika ada)') + 1).value,'Tidak ada');
-const documentPictures = details.getImages();
-assert.equal(documentPictures.length,25 * 3);
-const ktpPicture = documentPictures.find(picture => picture.range.tl.nativeRow === 1 && picture.range.tl.nativeCol === ktpColumn);
-assert.deepEqual(sheet.workbook.getImage(Number(ktpPicture.imageId)).buffer,jpeg);
 // Deleting one registration. Every test registration shares one photo file, so it stays for the others.
 const removed = firstPage.pendaftar[0].nomor;
 const removeUrl = listUrl + '/' + removed;
