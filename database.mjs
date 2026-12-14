@@ -60,6 +60,7 @@ export async function makeTables(db, temporary = false) {
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS whatsapp text;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS foto text;
     ALTER TABLE registrations ADD COLUMN IF NOT EXISTS foto_kecil text;
+    ALTER TABLE registrations ADD COLUMN IF NOT EXISTS drive_file text;
     ${table} media (path text PRIMARY KEY, data bytea NOT NULL);
     ALTER TABLE media ALTER COLUMN data SET STORAGE EXTERNAL;
     ${table} admin_account (singleton boolean PRIMARY KEY CHECK (singleton), username text UNIQUE NOT NULL, salt bytea NOT NULL, hash bytea NOT NULL);
@@ -190,6 +191,10 @@ export async function openStore(test = false) {
         ) SELECT count(*)::integer AS deleted FROM gone`,[receipt]);
       return result.deleted > 0;
     },
+    // Registrations whose photo is not yet copied to Google Drive, oldest first.
+    driveQueue: async () => (await db.query(`SELECT receipt, program, nama, wilayah, foto FROM registrations
+      WHERE foto IS NOT NULL AND drive_file IS NULL ORDER BY created_at, receipt`)).rows,
+    markDrive: (receipt, fileId) => db.query('UPDATE registrations SET drive_file=$2 WHERE receipt=$1',[receipt,fileId]),
     registrationPhoto: (receipt, small) => one(`SELECT media.path, media.data FROM registrations
       JOIN media ON media.path = CASE WHEN $2 THEN coalesce(registrations.foto_kecil, registrations.foto) ELSE registrations.foto END
       WHERE registrations.receipt=$1`,[receipt,small]),
