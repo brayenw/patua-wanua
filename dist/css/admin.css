@@ -127,6 +127,9 @@ td { width: 20%; }
 .card-photo-preview { width: min(100%, 14rem); aspect-ratio: 16 / 9; object-fit: cover; border-radius: .2rem; }
 .profile-image-preview { width: min(100%, 12rem); height: 7rem; object-fit: contain; object-position: left center; }
 .profile-upload-help { grid-column: 1 / -1; color: var(--muted); }
+.row-warning { color: #903f31; font-size: .84rem; font-weight: 700; }
+.shrink-saved { margin: 0; padding: .7rem .85rem; border: 1px solid #e3b5a8; border-radius: 10px; background: #fbefea; color: #5e2a20; font-size: .92rem; }
+.shrink-saved button { margin-top: .4rem; }
 .upload-note { color: #2f6a45; font-weight: 600; }
 .upload-note:empty { display: none; }
 .upload-note[data-state=error] { color: #903f31; }

@@ -223,6 +223,9 @@ export async function openStore(test = false) {
         FROM jsonb_each_text(coalesce(r.detail->'berkas','{}'::jsonb)) AS document JOIN media file ON file.path = document.value) AS ukuran_berkas
       FROM registrations r LEFT JOIN media m ON m.path = r.foto
       ORDER BY r.created_at DESC, r.receipt DESC`)).rows,
+    // Saved dashboard photos over the upload limit, from before the limit existed.
+    oversizedMedia: async limit => (await db.query(`SELECT path, octet_length(data) AS size FROM media
+      WHERE path LIKE '/media-%' AND path NOT LIKE '%.mp4' AND octet_length(data) > $1`,[limit])).rows,
     size: async path => (await one('SELECT octet_length(data) AS size FROM media WHERE path=$1',[path]))?.size,
     bytes: async (path,start,length) => (await one('SELECT substring(data FROM $2::integer FOR $3::integer) AS bytes FROM media WHERE path=$1',[path,start+1,length]))?.bytes
   };

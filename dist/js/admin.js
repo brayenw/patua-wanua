@@ -78,6 +78,43 @@ async function prepareUpload(input, note, { maxSide, keepPng = false, video = fa
   }
 }
 
+// A saved photo over the upload limit, from before the limit existed, slows down the site.
+// This offers to shrink it like a new upload: the admin then saves the card as usual.
+function offerShrink(input, key, savedPath, row, place) {
+  const size = state.oversized?.[savedPath];
+  if (!size) return;
+  const warning = element('span', `Foto ${formatBytes(size)}, perlu diperkecil`, 'row-warning');
+  row.querySelector('.row-text').append(warning);
+  const box = element('p', `Foto tersimpan ini ${formatBytes(size)} sehingga situs dan dashboard lambat dimuat. Perkecil lalu simpan perubahan.`, 'shrink-saved');
+  const action = button('Perkecil foto ini', async () => {
+    action.disabled = true;
+    action.textContent = 'Mengunduh foto…';
+    try {
+      const response = await fetch(savedPath);
+      if (!response.ok) throw Error();
+      const blob = await response.blob();
+      const name = savedPath.split('/').pop();
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([blob], name, { type: blob.type || (name.endsWith('.png') ? 'image/png' : 'image/jpeg') }));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change'));
+      box.remove();
+      warning.textContent = 'Foto diperkecil, belum disimpan';
+    } catch {
+      action.disabled = false;
+      action.textContent = 'Perkecil foto ini';
+      box.firstChild.textContent = 'Foto belum bisa diunduh. Periksa koneksi lalu coba lagi. ';
+    }
+  });
+  box.append(' ', action);
+  place.after(box);
+  // Saving another part of the card keeps the warning; saving a new photo removes it.
+  row.addEventListener('media-saved', event => {
+    if (event.detail[key] !== savedPath) { warning.remove(); box.remove(); }
+  });
+}
+
 function editorRow(list, title) {
   const row = element('details', undefined, 'card-editor');
   const summary = element('summary');
@@ -193,6 +230,7 @@ function information(form, data) {
     });
     photoLabel.append(select);
     fields.append(photoLabel, uploadLabel, preview, resetMedia);
+    offerShrink(file, 'media', item.media, card, uploadLabel);
     const description = field(fields, 'Isi informasi', 'description', item.description, { multiline: true, limit: 3000 });
     description.parentElement.append(element('small', 'Maksimal 3.000 karakter. Kartu menampilkan separuh kata pertama (paling banyak 40 kata) diikuti "selengkapnya". Isi lengkap tampil saat kartu diklik dan bisa digulir. Tekan Enter untuk paragraf baru.'));
     detail.textContent = description.value;
@@ -341,6 +379,7 @@ function profiles(form, data) {
       label.append(file, note, preview);
       if (adjustButton) label.append(adjustButton);
       fields.append(label);
+      offerShrink(file, key, item[key], row, label);
       updateImage();
     }
     fields.append(element('small', `Pilih JPG atau PNG. Foto dan logo diperkecil otomatis, maksimal ${formatBytes(maxImageBytes)} per gambar. Pakai \u201cAtur tampilan foto\u201d agar produk tidak terpotong di kartu.`, 'profile-upload-help'));

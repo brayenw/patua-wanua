@@ -178,7 +178,8 @@ export function createContentStore(store, regions, origin) {
       const informasi = await read('informasi');
       const profil = await read('profil');
       const peta = await read('peta');
-      return send(200, { regions: [...regions].sort((a,b) => a.localeCompare(b, 'id')), informasi, profil, peta });
+      const oversized = Object.fromEntries((await store.oversizedMedia(maxImageBytes)).map(file => [file.path, file.size]));
+      return send(200, { regions: [...regions].sort((a,b) => a.localeCompare(b, 'id')), informasi, profil, peta, oversized });
     }
     const section = path.slice('/api/admin/'.length);
     if (!['informasi', 'profil', 'peta'].includes(section)) return send(404, {});
