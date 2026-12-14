@@ -182,8 +182,8 @@ function information(form, data) {
     });
     photoLabel.append(select);
     fields.append(photoLabel, uploadLabel, preview, resetMedia);
-    const description = field(fields, 'Isi informasi', 'description', item.description, { multiline: true, limit: 1000 });
-    description.parentElement.append(element('small', 'Kartu menampilkan separuh kata pertama diikuti "selengkapnya". Isi lengkap tampil saat kartu diklik.'));
+    const description = field(fields, 'Isi informasi', 'description', item.description, { multiline: true, limit: 3000 });
+    description.parentElement.append(element('small', 'Maksimal 3.000 karakter. Kartu menampilkan separuh kata pertama (paling banyak 40 kata) diikuti "selengkapnya". Isi lengkap tampil saat kartu diklik dan bisa digulir. Tekan Enter untuk paragraf baru.'));
     detail.textContent = description.value;
     description.addEventListener('input', () => { detail.textContent = description.value; });
     field(fields, 'Teks tautan (opsional)', 'link', item.link, { optional: true });

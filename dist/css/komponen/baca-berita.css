@@ -33,3 +33,18 @@ video.info-dialog-media { object-fit: contain; }
   @keyframes info-backdrop { from { opacity: 0; } }
 }
 .info-dialog-close + .info-dialog-body { padding-top: 4rem; }
+/* The board fits the screen: the photo and close button stay in place and a long text scrolls below them. */
+.info-dialog article { display: flex; flex-direction: column; max-height: calc(100dvh - 2rem); }
+/* The photo keeps its size; on a low screen it gets smaller so some text stays in view. */
+.info-dialog article > .info-dialog-media { flex: none; max-height: min(46dvh, 100dvh - 2.4rem - min(14rem, 45dvh)); }
+.info-dialog-body { flex: 1 1 auto; min-height: min(14rem, 45dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--accent) transparent; }
+/* A fade at the bottom shows that more text follows. */
+.info-dialog-body.info-dialog-more { mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), #0000); }
+/* On a low screen, such as a phone on its side, the whole board scrolls as before. */
+@media (max-height: 32rem) {
+  .info-dialog article { max-height: none; }
+  .info-dialog article > .info-dialog-media { max-height: 46dvh; }
+  .profile-dialog article > .info-dialog-media { max-height: 50dvh; }
+  .info-dialog-body { min-height: auto; overflow: visible; }
+  .info-dialog-body.info-dialog-more { mask-image: none; }
+}

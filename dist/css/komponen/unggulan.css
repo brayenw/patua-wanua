@@ -30,6 +30,7 @@
 .profile-dialog article { --accent: #44724d; }
 .profile-dialog article[data-program="WANUA"] { --accent: #34677b; background: #eef8fc; }
 .profile-dialog .info-dialog-media { aspect-ratio: 2.15; max-height: 50dvh; }
+.profile-dialog article > .info-dialog-media { max-height: min(50dvh, 100dvh - 2.4rem - min(14rem, 45dvh)); }
 .profile-dialog .profile-body { gap: 1.1rem; font-size: clamp(1.05rem, 1.8vw, 1.2rem); line-height: 1.6; }
 .profile-dialog .profile-identity { gap: 1.2rem; }
 .profile-dialog .profile-logo { width: clamp(4rem, 9vw, 5.5rem); height: clamp(4rem, 9vw, 5.5rem); }

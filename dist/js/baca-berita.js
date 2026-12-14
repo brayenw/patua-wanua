@@ -92,6 +92,7 @@ function open(card) {
   closing = false;
   dialog.showModal();
   dialog.scrollTop = 0;
+  watchBoard(dialog);
   close.focus();
   grow(card);
 }
@@ -129,6 +130,26 @@ function prepare(card) {
   title.replaceChildren(button);
   card.classList.add('info-card-readable');
 }
+
+// A long text scrolls inside the board, in this reader and in the profile board.
+// The board fades out at the bottom while more text follows.
+const boardSizes = new ResizeObserver(entries => entries.forEach(entry => markMore(entry.target)));
+const watchedBoards = new Map();
+function markMore(body) {
+  body.classList.toggle('info-dialog-more', body.scrollHeight - body.scrollTop - body.clientHeight > 4);
+}
+document.addEventListener('scroll', event => {
+  if (event.target instanceof Element && event.target.matches('.info-dialog-body')) markMore(event.target);
+}, true);
+// Called when a board opens. profil.js uses it through window.
+function watchBoard(board) {
+  const body = board.querySelector('.info-dialog-body');
+  if (watchedBoards.has(board)) boardSizes.unobserve(watchedBoards.get(board));
+  watchedBoards.set(board, body);
+  boardSizes.observe(body);
+  markMore(body);
+}
+window.watchBoard = watchBoard;
 
 for (const card of track.children) prepare(card);
 track.addEventListener('click', event => {

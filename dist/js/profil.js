@@ -157,6 +157,7 @@ function openProfile(card) {
   profileClosing = false;
   profileDialog.showModal();
   profileDialog.scrollTop = 0;
+  window.watchBoard?.(profileDialog);
   profileClose.focus();
   growProfile(card);
 }

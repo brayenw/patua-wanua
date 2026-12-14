@@ -6,9 +6,10 @@ const escape = value => String(value).replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
 
+// The card shows the first half of the text, at most 40 words; the board shows all of it.
 export function summarize(text) {
   const words = text.trim().split(/\s+/).filter(Boolean);
-  const half = Math.ceil(words.length / 2);
+  const half = Math.min(Math.ceil(words.length / 2), 40);
   if (half >= words.length) return words.join(' ');
   return words.slice(0, half).join(' ').replace(/[,;:.!?–-]+$/, '') + '…';
 }
@@ -55,7 +56,7 @@ function validLink(url) {
 
 export function validContent(section, data, regions) {
   if (section === 'informasi') return Array.isArray(data) && data.length >= 1 && data.length <= 30 &&
-    data.every(c => object(c) && string(c.title, 120) && string(c.description, 1000) &&
+    data.every(c => object(c) && string(c.title, 120) && string(c.description, 3000) &&
       (c.subtitle === undefined || string(c.subtitle, 200, true)) &&
       (c.category === undefined || newsCategory(c.category).id === c.category) &&
       (c.photo === undefined || photos.some(photo => photo.id === c.photo)) &&
