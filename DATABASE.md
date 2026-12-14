@@ -96,8 +96,6 @@ Untuk penyedia lain gunakan Node.js 24 dan PostgreSQL dengan penyimpanan persist
 | `PUBLIC_ORIGIN` | Alamat HTTPS utama situs, tanpa jalur. Opsional pada domain bawaan Render. |
 | `ADMIN_PASSWORD` | Rahasia untuk membuat akun dashboard pertama |
 | `PORT` | Port dari penyedia hosting. Nilai bawaan aplikasi adalah 8080. |
-| `DRIVE_SCRIPT_URL` | Opsional. Alamat aplikasi web Apps Script yang menyalin foto pendaftar ke Google Drive. |
-| `DRIVE_SCRIPT_TOKEN` | Opsional. Rahasia yang sama dengan properti `TOKEN` di Apps Script. |
 
 ### Memindahkan data lokal
 
@@ -110,18 +108,6 @@ Setelah restore, hubungkan layanan web ke database hasil pemindahan melalui `DAT
 Di **Dashboard → Pendaftar**, pilih **Unduh Excel** untuk mengunduh seluruh pendaftaran PATUA dan WANUA, termasuk halaman sebelumnya. File berisi nomor bukti, program, nama, email, WhatsApp, wilayah, waktu pendaftaran dalam WITA, dan foto produk atau komoditas yang ditempel langsung di selnya. Foto disisipkan dalam resolusi aslinya sehingga bisa diperbesar di Excel tanpa masuk dashboard. Karena itu ukuran file bertambah sekitar 100–300 KB per pendaftar yang memiliki foto. Nomor WhatsApp disimpan sebagai teks di Excel.
 
 Di beranda, pilih **Daftar**, isi formulir, lalu simpan nomor bukti. Setiap pengiriman menyimpan program, nama, email, nomor WhatsApp, kabupaten atau kota, foto produk atau komoditas, nomor bukti, dan waktu pendaftaran di tabel PostgreSQL `registrations`. Kolom `whatsapp` menyimpan nomor dengan kode negara. Foto wajib berformat JPG atau PNG. Browser mengecilkannya ke sisi terpanjang 1280 piksel (maksimal 2 MB) dan membuang data lokasi kamera. Isi foto disimpan di tabel `media` dengan jalur `/foto-pendaftar/`, sedangkan kolom `foto` dan `foto_kecil` menyimpan jalurnya. Foto ini tidak dapat dibuka publik; hanya admin yang sudah masuk yang dapat melihatnya. Di hosting, satu alamat jaringan dapat mengirim paling banyak 20 pendaftaran per 10 menit. Admin dapat melihatnya di **Dashboard → Pendaftar**. Tombol **Hapus** di setiap pendaftar menghapus data dan fotonya secara permanen setelah dikonfirmasi; foto yang sama milik pendaftar lain tetap disimpan. Unduh Excel terlebih dahulu jika arsipnya masih dibutuhkan. Untuk pendaftaran lama yang belum memiliki nomor, dashboard menampilkan **Belum tercatat**.
-
-### Salinan foto pendaftar di Google Drive
-
-Server dapat menyalin setiap foto pendaftar ke satu folder Google Drive. Foto tetap tersimpan di database, sehingga dashboard dan Excel tidak berubah. Penyalinan dikerjakan oleh skrip `apps-script/simpan-foto-drive.gs` yang berjalan di akun Google pemilik folder; server tidak memerlukan kata sandi Google.
-
-1. Di Google Drive, buat folder tujuan lalu buka. Salin ID folder dari alamat browser, yaitu bagian setelah `/folders/`.
-2. Buka [script.google.com](https://script.google.com) dengan akun yang sama, pilih **Proyek baru**, ganti seluruh isi `Code.gs` dengan isi `apps-script/simpan-foto-drive.gs`, lalu simpan.
-3. Buka **Setelan proyek → Properti skrip** dan tambahkan dua properti: `FOLDER_ID` berisi ID folder, dan `TOKEN` berisi rahasia acak panjang. Rahasia dapat dibuat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
-4. Pilih **Terapkan → Deployment baru**, jenis **Aplikasi web**. Isi **Jalankan sebagai: Saya** dan **Yang memiliki akses: Siapa saja**, lalu izinkan akses Drive saat diminta. Salin URL aplikasi web yang berakhiran `/exec`. Membuka URL itu di browser menampilkan `Skrip foto PATUA WANUA aktif.`
-5. Di Dokploy, buka **Environment** aplikasi, isi `DRIVE_SCRIPT_URL` dengan URL tersebut dan `DRIVE_SCRIPT_TOKEN` dengan rahasia dari langkah 3, simpan, lalu deploy ulang.
-
-Foto masuk ke subfolder `PATUA` atau `WANUA` dengan nama `nomor bukti - nama - wilayah`. Foto baru dikirim segera setelah pendaftaran tersimpan; foto pendaftar lama ikut disalin bertahap setelah server dimulai. Pengiriman yang gagal dicoba lagi setiap 10 menit dan dicatat di log dengan awalan `Unggah Drive gagal`. Kolom `drive_file` di tabel `registrations` menyimpan ID file Drive. Menghapus pendaftar di dashboard tidak menghapus salinannya di Drive. Jika isi skrip diubah, pilih **Terapkan → Kelola deployment → Edit → Versi baru** agar URL tetap sama.
 
 ## Penggunaan lokal di Windows
 

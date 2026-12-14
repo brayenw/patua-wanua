@@ -10,7 +10,6 @@ import { maxImageBytes, maxThumbBytes } from './dist/js/foto-berita.js';
 import { renderContent } from './konten.mjs';
 import { hosted, hostingOrigin, allowedRequest } from './hosting.mjs';
 import { addVersions, etagOf, matchesEtag, readStatic, sendBody } from './berkas-statis.mjs';
-import { startDriveUploads } from './unggah-drive.mjs';
 
 const publicDir = fileURLToPath(new URL('./dist', import.meta.url));
 const origin = hosted ? hostingOrigin() : null;
@@ -24,7 +23,6 @@ const geoEtag = etagOf(geo);
 const geoCompressed = new Map();
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.geojson': 'application/geo+json', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4' };
 const content = createContentStore(store, regions, origin);
-const copyPhotosToDrive = startDriveUploads(store);
 mime['.svg'] = 'image/svg+xml';
 
 function normalizeWhatsApp(value) {
@@ -118,7 +116,6 @@ async function register(req, res) {
     console.warn(`Pendaftaran lambat: unggahan ${received - started} ms, simpan database ${saved - received} ms, ukuran ${Math.round(bytes / 1024)} KB`);
   }
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(receipt));
-  copyPhotosToDrive();
 }
 
 const server = http.createServer(async (req, res) => {
